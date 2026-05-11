@@ -632,6 +632,98 @@
       from { opacity: 0; transform: scale(0.88) translateY(16px); }
       to   { opacity: 1; transform: scale(1)    translateY(0); }
     }
+    /* ===================== GAMES ROW ===================== */
+    .games-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 680px) { .games-row { grid-template-columns: 1fr; } }
+
+    /* ===================== TOWN GAME ===================== */
+    .town-window { width: 100%; }
+    .town-body {
+      position: relative;
+      height: 380px;
+      background: #1a3a2a;
+      overflow: hidden;
+    }
+    #townCanvas { width: 100%; height: 100%; display: block; outline: none; }
+    .town-hint {
+      position: absolute;
+      bottom: 8px; left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--px);
+      font-size: 0.3rem;
+      color: rgba(255,255,255,0.6);
+      background: rgba(0,0,0,0.45);
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: color 0.2s;
+    }
+    .town-dialogue {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(8,18,40,0.94);
+      border-top: 3px solid var(--win-border);
+      padding: 0.75rem 1rem 0.6rem;
+    }
+    .dlg-name {
+      font-family: var(--px);
+      font-size: 0.42rem;
+      color: #6abaff;
+      margin-bottom: 0.35rem;
+      letter-spacing: 0.05em;
+    }
+    .dlg-text {
+      font-family: var(--px);
+      font-size: 0.42rem;
+      color: #eef2ff;
+      line-height: 2;
+      min-height: 1.8rem;
+      margin-bottom: 0.5rem;
+    }
+    .dlg-next {
+      font-family: var(--px);
+      font-size: 0.38rem;
+      background: var(--win-blue);
+      color: white;
+      border: 2px solid var(--win-border);
+      border-radius: 6px;
+      padding: 0.28rem 0.7rem;
+      cursor: pointer;
+      float: right;
+    }
+    .dlg-next:hover { background: var(--win-blue2); }
+    .town-nametag {
+      position: absolute;
+      font-family: var(--px);
+      font-size: 0.3rem;
+      color: #fff;
+      background: rgba(0,0,20,0.6);
+      padding: 1px 5px;
+      border-radius: 3px;
+      pointer-events: none;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    .town-talk-prompt {
+      position: absolute;
+      font-family: var(--px);
+      font-size: 0.32rem;
+      color: #ffff44;
+      background: rgba(0,0,0,0.7);
+      padding: 2px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+      transform: translateX(-50%);
+      animation: tpulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes tpulse { from { opacity: 0.7; } to { opacity: 1; } }
+
   </style>
 </head>
 <body>
@@ -791,6 +883,9 @@
       </div>
     </div>
 
+    <!-- GAMES ROW -->
+    <div class="games-row">
+
     <!-- MINESWEEPER WINDOW -->
     <div class="window ms-window">
       <div class="title-bar">
@@ -826,6 +921,32 @@
         <div id="msMessage" class="ms-message"></div>
       </div>
     </div>
+
+    <!-- TOWN GAME WINDOW -->
+    <div class="window town-window">
+      <div class="title-bar">
+        <div class="title-bar-left">
+          <span class="title-icon">🏘</span>
+          <span>TOWN.EXE</span>
+        </div>
+        <div class="title-bar-btns">
+          <div class="tb-btn tb-min">─</div>
+          <div class="tb-btn tb-max">□</div>
+          <div class="tb-btn tb-close">✕</div>
+        </div>
+      </div>
+      <div class="town-body">
+        <canvas id="townCanvas" tabindex="0"></canvas>
+        <div id="townHint" class="town-hint">[ WASD ] Move &nbsp;·&nbsp; [ E ] Talk</div>
+        <div id="townDialogue" class="town-dialogue" style="display:none">
+          <div class="dlg-name" id="dlgName">???</div>
+          <div class="dlg-text" id="dlgText">...</div>
+          <button class="dlg-next" onclick="advanceDialogue()">▶ NEXT</button>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- end games-row -->
 
   </div>
 </div>
@@ -1127,6 +1248,261 @@ function formatTime(s) { return `${Math.floor(s/60)}:${(s%60).toString().padStar
       document.getElementById('musicBtn').classList.add('on');
     }
   }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===================== TOWN.EXE =====================
+var advanceDialogue = function(){};
+
+(function initTown(){
+  if (!window.THREE){ setTimeout(initTown, 80); return; }
+
+  const canvas  = document.getElementById('townCanvas');
+  const body    = canvas.parentElement;
+  const dlgEl   = document.getElementById('townDialogue');
+  const dlgName = document.getElementById('dlgName');
+  const dlgText = document.getElementById('dlgText');
+  const hintEl  = document.getElementById('townHint');
+
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled = true;
+
+  function resize(){
+    const w=body.clientWidth, h=body.clientHeight;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9ad0ec);
+  scene.fog = new THREE.FogExp2(0xb8dff0, 0.022);
+
+  const camera = new THREE.PerspectiveCamera(52,1,0.1,200);
+
+  scene.add(new THREE.AmbientLight(0xffffff,0.75));
+  const sun = new THREE.DirectionalLight(0xfff5e0,1.1);
+  sun.position.set(10,22,12); sun.castShadow=true; scene.add(sun);
+  scene.add(Object.assign(new THREE.DirectionalLight(0xd0eaff,0.3),{position:{x:-8,y:6,z:-10}}));
+
+  function mkBox(w,h,d,col){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));
+    m.castShadow=true; m.receiveShadow=true; return m;
+  }
+  function mkSph(r,col,seg=10){
+    const m=new THREE.Mesh(new THREE.SphereGeometry(r,seg,seg),new THREE.MeshLambertMaterial({color:col}));
+    m.castShadow=true; return m;
+  }
+  function mkCyl(rt,rb,h,col,seg=8){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),new THREE.MeshLambertMaterial({color:col}));
+    m.castShadow=true; m.receiveShadow=true; return m;
+  }
+  function place(obj,x,y,z){ obj.position.set(x,y,z); scene.add(obj); return obj; }
+
+  // ground
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshLambertMaterial({color:0x5db03a}));
+  gnd.rotation.x=-Math.PI/2; gnd.receiveShadow=true; scene.add(gnd);
+
+  // stone paths
+  const pathMat=new THREE.MeshLambertMaterial({color:0xc8b896});
+  [[0,0,2.4,20],[0,0,20,2.4]].forEach(([x,z,w,d])=>{
+    const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),pathMat);
+    p.rotation.x=-Math.PI/2; p.position.set(x,0.01,z); p.receiveShadow=true; scene.add(p);
+  });
+
+  // centre platform + statue
+  place(mkCyl(2.6,2.8,0.22,0xcfc0a8,16),0,0.11,0);
+  place(mkCyl(0.55,0.65,0.65,0xcfc0a8,8),0,0.53,0);
+  place(mkCyl(0.21,0.21,0.9,0xe8dfd0,6),0,1.28,0);
+  place(mkSph(0.24,0xe8dfd0,8),0,1.85,0);
+  const sAL=mkCyl(0.07,0.07,0.65,0xe8dfd0,4); sAL.rotation.z=Math.PI*0.38; place(sAL,-0.38,1.45,0);
+  const sAR=mkCyl(0.07,0.07,0.65,0xe8dfd0,4); sAR.rotation.z=-Math.PI*0.38; place(sAR,0.38,1.45,0);
+
+  // garden beds
+  const flowerC=[0xff88aa,0xffffff,0xffcc33,0xcc88ff];
+  [[-5.5,-5.5],[5.5,-5.5],[-5.5,5.5],[5.5,5.5]].forEach(([bx,bz],qi)=>{
+    [[0,-1.7,3.6,0.5],[0,1.7,3.6,0.5],[-1.7,0,0.5,2.9],[1.7,0,0.5,2.9]].forEach(([ox,oz,w,d])=>{
+      place(mkBox(w,1.1,d,0x2d7b2d),bx+ox,0.55,bz+oz);
+    });
+    [[-1.7,-1.7],[1.7,-1.7],[-1.7,1.7],[1.7,1.7]].forEach(([cx,cz])=>{
+      place(mkSph(0.38,0x2d7b2d,6),bx+cx,0.9,bz+cz);
+    });
+    for(let i=0;i<6;i++){
+      const fx=bx+(Math.random()-0.5)*2.4, fz=bz+(Math.random()-0.5)*2.4;
+      place(mkCyl(0.04,0.04,0.32,0x44aa44,4),fx,0.16,fz);
+      place(mkSph(0.14,flowerC[qi],6),fx,0.38,fz);
+    }
+    place(mkCyl(0.28,0.18,0.55,0xcfc0a8,8),bx,0.27,bz);
+    place(mkSph(0.22,0x228b22,6),bx,0.68,bz);
+  });
+
+  // trees
+  [[-8,8],[0,9],[8,8],[-9,0],[9,0],[-8,-8],[0,-9],[8,-8],[-5,8],[5,8],[-5,-8],[5,-8]].forEach(([tx,tz])=>{
+    place(mkCyl(0.22,0.28,1.6,0x7a4e2a),tx,0.8,tz);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(0.95,2.0,7),new THREE.MeshLambertMaterial({color:0x2d8b2d}));
+    c1.castShadow=true; place(c1,tx,2.4,tz);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(0.7,1.5,7),new THREE.MeshLambertMaterial({color:0x3daa3d}));
+    c2.castShadow=true; place(c2,tx,3.3,tz);
+  });
+
+  // bushes along paths
+  [[-3,3.4],[3,3.4],[-3,-3.4],[3,-3.4],[3.4,3],[-3.4,3],[3.4,-3],[-3.4,-3]].forEach(([bx,bz])=>{
+    place(mkSph(0.5+Math.random()*0.22,0x2d8b2d,6),bx,0.5,bz);
+  });
+
+  // make character
+  function makeChar(bodyCol){
+    const g=new THREE.Group();
+    const bod=mkBox(0.52,0.62,0.38,bodyCol); bod.position.y=0.31; g.add(bod);
+    const hd=mkSph(0.3,0xffcc99); hd.position.y=0.87; g.add(hd);
+    [-0.1,0.1].forEach(ex=>{ const e=mkSph(0.05,0x222222); e.position.set(ex,0.92,0.24); g.add(e); });
+    const sm=mkSph(0.035,0x994433); sm.position.set(0,0.82,0.28); g.add(sm);
+    return g;
+  }
+
+  // player
+  const player=makeChar(0x2255dd);
+  player.position.set(0,0,3.5);
+  scene.add(player);
+
+  // NPCs
+  const NPC_LIST=[
+    {name:'MAPLE', col:0xff6688, sx:-4, sz:-3, lines:["Hi there! What a lovely garden.", "I come here every morning to think.", "The statue in the centre gives me peace."]},
+    {name:'QUINN', col:0xff7722, sx: 4, sz:-3, lines:["Oh! You surprised me!", "I was counting the hedges again.", "I always lose count at 12. Don't ask why."]},
+    {name:'REX',   col:0x9933ff, sx:-4, sz: 3, lines:["They say the statue moves at midnight.", "I've never actually checked. Too spooky.", "Anyway — nice weather today!"]},
+    {name:'DAISY', col:0xddcc00, sx: 4, sz: 3, lines:["These flowers bloom all year long here!", "My favourites are the pink ones.", "I want a garden just like this someday."]},
+    {name:'TOM',   col:0x22bb77, sx: 0, sz:-6, lines:["Pretty quiet town, isn't it?", "I heard they're adding a shop nearby.", "That rumour might've been me, actually."]},
+  ];
+  const npcs=NPC_LIST.map(d=>{
+    const g=makeChar(d.col);
+    g.position.set(d.sx,0,d.sz);
+    g.userData={name:d.name,lines:d.lines,lineIdx:0,target:new THREE.Vector3(d.sx,0,d.sz),wait:Math.random()*120+60};
+    scene.add(g); return g;
+  });
+
+  // name tag DOM overlays
+  const tagEls=npcs.map(n=>{
+    const el=document.createElement('div');
+    el.className='town-nametag'; el.textContent=n.userData.name;
+    body.appendChild(el); return el;
+  });
+  const talkPrompt=document.createElement('div');
+  talkPrompt.className='town-talk-prompt'; talkPrompt.textContent='[ E ] TALK';
+  talkPrompt.style.display='none'; body.appendChild(talkPrompt);
+
+  const _pv=new THREE.Vector3();
+  function project(pos3,yOff){
+    _pv.copy(pos3); _pv.y+=yOff; _pv.project(camera);
+    const w=body.clientWidth,h=body.clientHeight;
+    return{x:(_pv.x*0.5+0.5)*w,y:(-_pv.y*0.5+0.5)*h,behind:_pv.z>1};
+  }
+
+  // input
+  const keys={};
+  let dialogueActive=false, currentNPC=null;
+
+  document.addEventListener('keydown',e=>{
+    if(document.getElementById('dashboard').style.display==='none') return;
+    if(document.activeElement&&document.activeElement.tagName==='INPUT') return;
+    keys[e.code]=true;
+    if(e.code==='KeyE'&&!dialogueActive){
+      let best=null,bestD=2.8;
+      npcs.forEach(n=>{ const d=player.position.distanceTo(n.position); if(d<bestD){bestD=d;best=n;} });
+      if(best){
+        dialogueActive=true; currentNPC=best; best.userData.lineIdx=0;
+        dlgName.textContent=best.userData.name;
+        dlgText.textContent=best.userData.lines[0];
+        dlgEl.style.display='block'; hintEl.style.display='none';
+      }
+    }
+    if(e.code==='Escape'&&dialogueActive) closeDlg();
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  });
+  document.addEventListener('keyup',e=>{ keys[e.code]=false; });
+
+  function closeDlg(){
+    dialogueActive=false; currentNPC=null;
+    dlgEl.style.display='none'; hintEl.style.display='block';
+  }
+
+  advanceDialogue=function(){
+    if(!currentNPC||!dialogueActive) return;
+    const d=currentNPC.userData;
+    d.lineIdx++;
+    if(d.lineIdx>=d.lines.length) closeDlg();
+    else dlgText.textContent=d.lines[d.lineIdx];
+  };
+
+  // player movement
+  const SPEED=0.075, BOUND=9.5;
+  function updatePlayer(){
+    if(dialogueActive) return;
+    let dx=0,dz=0;
+    if(keys['KeyW']||keys['ArrowUp'])    dz-=SPEED;
+    if(keys['KeyS']||keys['ArrowDown'])  dz+=SPEED;
+    if(keys['KeyA']||keys['ArrowLeft'])  dx-=SPEED;
+    if(keys['KeyD']||keys['ArrowRight']) dx+=SPEED;
+    if(dx||dz){
+      player.position.x=Math.max(-BOUND,Math.min(BOUND,player.position.x+dx));
+      player.position.z=Math.max(-BOUND,Math.min(BOUND,player.position.z+dz));
+      player.rotation.y=Math.atan2(dx,dz)+Math.PI;
+    }
+  }
+
+  // NPC wander AI
+  function updateNPCs(){
+    npcs.forEach(n=>{
+      const d=n.userData;
+      if(d.wait>0){d.wait--;return;}
+      const dx=d.target.x-n.position.x, dz=d.target.z-n.position.z;
+      const dist=Math.sqrt(dx*dx+dz*dz);
+      if(dist<0.12){
+        d.target.set((Math.random()-0.5)*14,0,(Math.random()-0.5)*14);
+        d.wait=80+Math.random()*200;
+      } else {
+        const s=Math.min(0.028,dist);
+        n.position.x+=dx/dist*s; n.position.z+=dz/dist*s;
+        n.rotation.y=Math.atan2(dx,dz)+Math.PI;
+      }
+    });
+  }
+
+  // camera follow
+  function updateCamera(){
+    camera.position.set(player.position.x, player.position.y+11, player.position.z+9);
+    camera.lookAt(player.position.x, player.position.y+0.4, player.position.z);
+  }
+
+  // main loop
+  let frame=0;
+  function animate(){
+    requestAnimationFrame(animate); frame++;
+    if(player.children[1]) player.children[1].position.y=0.87+Math.sin(frame*0.1)*0.03;
+    npcs.forEach((n,i)=>{ if(n.userData.wait<=0&&n.children[1]) n.children[1].position.y=0.87+Math.sin(frame*0.13+i*1.3)*0.05; });
+    updatePlayer(); updateNPCs(); updateCamera();
+    renderer.render(scene,camera);
+
+    // update overlay positions
+    let nearNPC=null,nearDist=2.8;
+    npcs.forEach((n,i)=>{
+      const p=project(n.position,1.5);
+      if(p.behind){tagEls[i].style.display='none';return;}
+      tagEls[i].style.display='block';
+      tagEls[i].style.left=p.x+'px'; tagEls[i].style.top=p.y+'px';
+      const d=player.position.distanceTo(n.position);
+      if(d<nearDist&&!dialogueActive){nearDist=d;nearNPC=n;}
+    });
+    if(nearNPC&&!dialogueActive){
+      const p=project(nearNPC.position,2.1);
+      talkPrompt.style.display='block';
+      talkPrompt.style.left=p.x+'px'; talkPrompt.style.top=p.y+'px';
+    } else { talkPrompt.style.display='none'; }
+  }
+
+  resize(); animate();
+})();
 </script>
 
 </body>
