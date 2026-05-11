@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AUTH.EXE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #a8c8f0;
+      --desktop:   #7aaedc;
+      --win-blue:  #1a4aaa;
+      --win-blue2: #2a6aee;
+      --win-body:  #f0f4ff;
+      --win-border:#0a2a7a;
+      --btn-green: #3ab84a;
+      --btn-green2:#2da03c;
+      --btn-gray:  #c8cce0;
+      --btn-gray2: #a8aec8;
+      --text-dark: #0a0a2a;
+      --text-mid:  #3a3a6a;
+      --text-light:#f0f4ff;
+      --error:     #e83030;
+      --success:   #2ab850;
+      --warn:      #e8a000;
+      --shadow:    4px 4px 0px var(--win-border);
+      --px: 'Press Start 2P', monospace;
+    }
+
+    body {
+      background: #d4eaff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===================== PLAYFUL BG ===================== */
+    .bg-canvas {
+      position: fixed; inset: 0; z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* soft pastel gradient that slowly shifts */
+    .bg-canvas::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg,
+        #ffd6e8 0%, #d6eaff 25%, #d6ffe8 50%, #fff3d6 75%, #ead6ff 100%);
+      background-size: 400% 400%;
+      animation: bgShift 12s ease infinite;
+    }
+    @keyframes bgShift {
+      0%   { background-position: 0%   50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0%   50%; }
+    }
+
+    /* polka dot overlay */
+    .bg-canvas::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.55) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+    }
+
+    /* floating clouds */
+    .cloud {
+      position: absolute;
+      background: rgba(255,255,255,0.72);
+      border-radius: 50px;
+      filter: blur(2px);
+      animation: cloudDrift linear infinite;
+    }
+    .cloud::before, .cloud::after {
+      content: '';
+      position: absolute;
+      background: rgba(255,255,255,0.72);
+      border-radius: 50%;
+    }
+    .cloud:nth-child(1) { width:90px;  height:30px; top:10%; left:-100px; animation-duration:28s; animation-delay:0s;   }
+    .cloud:nth-child(2) { width:130px; height:38px; top:25%; left:-140px; animation-duration:36s; animation-delay:-10s; }
+    .cloud:nth-child(3) { width:70px;  height:24px; top:55%; left:-80px;  animation-duration:22s; animation-delay:-5s;  }
+    .cloud:nth-child(4) { width:110px; height:34px; top:75%; left:-120px; animation-duration:32s; animation-delay:-18s; }
+    .cloud::before { width:55%; height:160%; top:-80%; left:15%; }
+    .cloud::after  { width:40%; height:140%; top:-70%; right:15%; }
+    @keyframes cloudDrift { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 200px)); } }
+
+    /* floating emoji blobs */
+    .blob {
+      position: absolute;
+      font-size: 1.6rem;
+      animation: blobFloat ease-in-out infinite;
+      opacity: 0.85;
+    }
+    .blob:nth-child(5)  { top:8%;  left:4%;   animation-duration:5s;  animation-delay:0s;   font-size:1.4rem; }
+    .blob:nth-child(6)  { top:18%; right:6%;  animation-duration:6s;  animation-delay:1s;   font-size:1.8rem; }
+    .blob:nth-child(7)  { top:42%; left:2%;   animation-duration:4.5s;animation-delay:2s;   font-size:1.2rem; }
+    .blob:nth-child(8)  { top:65%; right:4%;  animation-duration:7s;  animation-delay:0.5s; font-size:1.5rem; }
+    .blob:nth-child(9)  { bottom:15%; left:8%;animation-duration:5.5s;animation-delay:3s;   font-size:1.3rem; }
+    .blob:nth-child(10) { bottom:8%; right:9%;animation-duration:6.5s;animation-delay:1.5s; font-size:1.1rem; }
+    @keyframes blobFloat {
+      0%,100% { transform: translateY(0)    rotate(-6deg) scale(1);   }
+      50%      { transform: translateY(-18px) rotate(6deg) scale(1.08); }
+    }
+
+    /* ===================== BOOT SCREEN ===================== */
+    #bootScreen {
+      position: fixed; inset: 0; z-index: 999;
+      background: #0a0a2a;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2rem;
+    }
+
+    .boot-title {
+      font-family: var(--px);
+      font-size: clamp(0.9rem, 3vw, 1.4rem);
+      color: #f0f4ff;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    .boot-title span { color: #6abaff; }
+
+    .loading-bar-wrap {
+      width: min(360px, 80vw);
+    }
+
+    .loading-label {
+      font-family: var(--px);
+      font-size: 0.6rem;
+      color: #8888bb;
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.1em;
+    }
+
+    .loading-bar-outer {
+      height: 22px;
+      background: #1a1a3a;
+      border: 3px solid #4a4a8a;
+      border-radius: 4px;
+      overflow: hidden;
+      padding: 2px;
+    }
+
+    .loading-bar-inner {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2a6aee, #6abaff);
+      border-radius: 2px;
+      animation: loadFill 1.8s ease-out forwards;
+    }
+
+    @keyframes loadFill {
+      0%   { width: 0%; }
+      30%  { width: 35%; }
+      60%  { width: 72%; }
+      85%  { width: 91%; }
+      100% { width: 100%; }
+    }
+
+    .boot-dots {
+      font-family: var(--px);
+      font-size: 0.55rem;
+      color: #8888bb;
+      letter-spacing: 0.2em;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* mod link */
+    .mod-link-wrap {
+      text-align: center;
+      margin-top: 0.9rem;
+    }
+    .mod-link {
+      font-family: var(--px);
+      font-size: 0.38rem;
+      color: rgba(10,42,122,0.35);
+      text-decoration: none;
+      letter-spacing: 0.08em;
+      transition: color 0.2s;
+    }
+    .mod-link:hover { color: var(--win-blue2); }
+
+    /* ---- music button ---- */
+    #musicBtn {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--px);
+      font-size: 0.45rem;
+      letter-spacing: 0.06em;
+      background: linear-gradient(180deg, #dde0f0, var(--btn-gray));
+      border: 3px solid var(--win-border);
+      border-radius: 20px;
+      padding: 0.55rem 0.9rem;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--win-border);
+      transition: transform 0.1s, box-shadow 0.1s;
+      color: var(--text-dark);
+    }
+    #musicBtn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--win-border); }
+    #musicBtn.on {
+      background: linear-gradient(180deg, #5aca6a, var(--btn-green));
+      color: white;
+      border-color: #0a5a1a;
+      box-shadow: 3px 3px 0 #0a5a1a;
+    }
+    #musicBtn #musicIcon { font-size: 0.85rem; }
+
+    /* ===================== WINDOW BASE ===================== */
+    .window {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow), 0 12px 40px rgba(10,42,122,0.3);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .title-bar {
+      background: linear-gradient(180deg, var(--win-blue2) 0%, var(--win-blue) 100%);
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--win-border);
+      cursor: default;
+    }
+
+    .title-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--px);
+      font-size: 0.55rem;
+      color: var(--text-light);
+      letter-spacing: 0.05em;
+    }
+
+    .title-icon { font-size: 0.85rem; }
+
+    .title-bar-btns { display: flex; gap: 4px; }
+
+    .tb-btn {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.55rem;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.7);
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .tb-btn:hover { transform: scale(1.15); opacity: 1; }
+    .tb-close  { background: #e84a3a; }
+    .tb-min    { background: #e8a000; }
+    .tb-max    { background: #3ab84a; }
+
+    /* ===================== AUTH WRAP ===================== */
+    #authWrap {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 2rem 1rem;
+      position: relative; z-index: 1;
+    }
+
+    #loginView, #registerView {
+      width: 100%; max-width: 420px;
+    }
+
+    .window-body {
+      padding: 1.75rem 1.5rem;
+    }
+
+    .win-heading {
+      font-family: var(--px);
+      font-size: 0.7rem;
+      color: var(--text-dark);
+      margin-bottom: 0.4rem;
+      letter-spacing: 0.05em;
+    }
+
+    .win-sub {
+      font-size: 0.8rem;
+      color: var(--text-mid);
+      margin-bottom: 1.5rem;
+    }
+
+    /* ---- form ---- */
+    .form-group { margin-bottom: 1rem; }
+
+    label {
+      display: block;
+      font-family: var(--px);
+      font-size: 0.5rem;
+      color: var(--text-mid);
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.05em;
+    }
+
+    input {
+      width: 100%;
+      background: white;
+      border: 3px solid var(--win-border);
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      color: var(--text-dark);
+      font-size: 0.9rem;
+      outline: none;
+      box-shadow: inset 2px 2px 0px rgba(10,42,122,0.1);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--win-blue2);
+      box-shadow: inset 2px 2px 0px rgba(42,106,238,0.15), 0 0 0 3px rgba(42,106,238,0.2);
+    }
+
+    /* ---- pixel buttons ---- */
+    .px-btn {
+      display: inline-block;
+      font-family: var(--px);
+      font-size: 0.55rem;
+      letter-spacing: 0.05em;
+      border: 3px solid var(--win-border);
+      border-radius: 10px;
+      padding: 0.7rem 1.2rem;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 3px 3px 0px var(--win-border);
+      text-align: center;
+    }
+    .px-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--win-border);
+    }
+    .px-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .px-btn.green {
+      background: linear-gradient(180deg, #5aca6a, var(--btn-green));
+      color: white;
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+    .px-btn.green:hover:not(:disabled) { background: linear-gradient(180deg, #6adc7a, var(--btn-green2)); }
+
+    .px-btn.gray {
+      background: linear-gradient(180deg, #dde0f0, var(--btn-gray));
+      color: var(--text-dark);
+    }
+    .px-btn.gray:hover { background: linear-gradient(180deg, #c8cce0, var(--btn-gray2)); }
+
+    /* ---- alert ---- */
+    .alert {
+      border: 3px solid;
+      border-radius: 8px;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.78rem;
+      margin-bottom: 1rem;
+      display: none;
+      font-family: var(--px);
+      font-size: 0.5rem;
+      line-height: 1.6;
+    }
+    .alert.error   { background: rgba(232,48,48,0.08);  border-color: var(--error);   color: var(--error);   display: block; }
+    .alert.success { background: rgba(42,184,80,0.08);  border-color: var(--success); color: var(--success); display: block; }
+
+    .toggle-link {
+      text-align: center;
+      margin-top: 1.25rem;
+      font-family: var(--px);
+      font-size: 0.45rem;
+      color: var(--text-mid);
+      line-height: 1.8;
+    }
+    .toggle-link a {
+      color: var(--win-blue2);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .toggle-link a:hover { text-decoration: underline; }
+
+    /* ---- divider ---- */
+    .win-divider {
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--win-border), transparent);
+      margin: 1rem 0;
+      opacity: 0.2;
+    }
+
+    /* ===================== DASHBOARD ===================== */
+    #dashboard { display: none; min-height: 100vh; position: relative; z-index: 1; }
+
+    .taskbar {
+      background: linear-gradient(180deg, #3a7aee, var(--win-blue));
+      border-bottom: 3px solid var(--win-border);
+      padding: 0.6rem 1rem;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 3px 0 var(--win-border);
+    }
+
+    .taskbar-brand {
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .taskbar-brand span {
+      font-family: var(--px);
+      font-size: 0.6rem;
+      color: white;
+      letter-spacing: 0.05em;
+    }
+
+    .taskbar-user {
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .tb-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #6abaff, #c88aff);
+      border: 2px solid rgba(255,255,255,0.5);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--px);
+      font-size: 0.65rem;
+      color: white;
+    }
+    .tb-username {
+      font-family: var(--px);
+      font-size: 0.5rem;
+      color: rgba(255,255,255,0.9);
+    }
+
+    .tb-logout {
+      background: rgba(255,255,255,0.15);
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 6px;
+      color: rgba(255,255,255,0.8);
+      font-family: var(--px);
+      font-size: 0.4rem;
+      padding: 0.35rem 0.6rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .tb-logout:hover { background: rgba(232,48,48,0.4); border-color: #e84a3a; color: white; }
+
+    .dash-body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* stat row */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+
+    .stat-win {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 12px;
+      box-shadow: 3px 3px 0 var(--win-border);
+      overflow: hidden;
+    }
+
+    .stat-win .title-bar { padding: 0.4rem 0.6rem; }
+    .stat-win .title-bar-left { font-size: 0.45rem; }
+
+    .stat-content {
+      padding: 0.75rem 1rem;
+      text-align: center;
+    }
+    .stat-val {
+      font-family: var(--px);
+      font-size: 1.4rem;
+      margin-bottom: 0.25rem;
+    }
+    .stat-val.blue  { color: var(--win-blue2); }
+    .stat-val.green { color: var(--success); }
+    .stat-val.gold  { color: var(--warn); }
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--text-mid);
+    }
+
+    /* ===================== MINESWEEPER WINDOW ===================== */
+    .ms-window { width: 100%; }
+
+    .ms-body { padding: 1rem 1rem 1.25rem; }
+
+    .ms-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .diff-group { display: flex; gap: 4px; }
+
+    .diff-btn {
+      font-family: var(--px);
+      font-size: 0.42rem;
+      background: linear-gradient(180deg, #dde0f0, var(--btn-gray));
+      border: 2px solid var(--win-border);
+      border-radius: 6px;
+      padding: 0.35rem 0.6rem;
+      cursor: pointer;
+      color: var(--text-dark);
+      box-shadow: 2px 2px 0 var(--win-border);
+      transition: transform 0.1s;
+    }
+    .diff-btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--win-border); }
+    .diff-btn.active {
+      background: linear-gradient(180deg, #5aca6a, var(--btn-green));
+      color: white;
+      border-color: #0a5a1a;
+      box-shadow: 2px 2px 0 #0a5a1a;
+    }
+
+    .ms-stats-bar {
+      display: flex; gap: 0.5rem;
+    }
+
+    .ms-counter {
+      background: #0a0a1a;
+      border: 2px solid var(--win-border);
+      border-radius: 6px;
+      padding: 0.3rem 0.6rem;
+      font-family: var(--px);
+      font-size: 0.6rem;
+      color: #ff4444;
+      min-width: 60px;
+      text-align: center;
+      box-shadow: inset 1px 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .reset-btn {
+      background: linear-gradient(180deg, #dde0f0, var(--btn-gray));
+      border: 2px solid var(--win-border);
+      border-radius: 8px;
+      width: 36px; height: 36px;
+      cursor: pointer;
+      font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 2px 2px 0 var(--win-border);
+      transition: transform 0.1s;
+    }
+    .reset-btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--win-border); }
+
+    .ms-grid-scroll { overflow-x: auto; padding-bottom: 0.25rem; }
+
+    #msGrid {
+      display: inline-grid;
+      gap: 2px;
+      user-select: none;
+    }
+
+    /* cells — classic minesweeper raised look */
+    .cell {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 900;
+      cursor: pointer;
+      border-radius: 4px;
+      background: var(--btn-gray);
+      border: 2px solid;
+      border-color: #f0f2ff #8890b8 #8890b8 #f0f2ff;
+      box-shadow: inset -1px -1px 0 #7880a8, inset 1px 1px 0 white;
+      transition: background 0.08s;
+      font-family: var(--px);
+    }
+    .cell:hover:not(.revealed):not(.flagged) {
+      background: #d8dcf4;
+    }
+
+    .cell.revealed {
+      background: #c8cce4;
+      border-color: #9098b8 #c0c4dc #c0c4dc #9098b8;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .cell.flagged {
+      background: #e8e0c0;
+      border-color: #f0f2ff #8890b8 #8890b8 #f0f2ff;
+    }
+    .cell.flagged::after { content: '🚩'; font-size: 0.8rem; }
+
+    .cell.mine-hit  { background: #ffa0a0; border-color: #cc4444; box-shadow: none; }
+    .cell.mine-show { background: #c8cce4; border-color: #9098b8; box-shadow: none; }
+
+    .n1 { color: #0010d0; }
+    .n2 { color: #007800; }
+    .n3 { color: #cc0000; }
+    .n4 { color: #000088; }
+    .n5 { color: #880000; }
+    .n6 { color: #008888; }
+    .n7 { color: #880088; }
+    .n8 { color: #444466; }
+
+    .ms-message {
+      margin-top: 0.85rem;
+      border: 3px solid;
+      border-radius: 10px;
+      padding: 0.7rem 1rem;
+      font-family: var(--px);
+      font-size: 0.55rem;
+      line-height: 1.8;
+      text-align: center;
+      display: none;
+      box-shadow: 3px 3px 0 var(--win-border);
+    }
+    .ms-message.win  { background: rgba(42,184,80,0.1);  border-color: var(--success); color: var(--success); display: block; }
+    .ms-message.lose { background: rgba(232,48,48,0.1);  border-color: var(--error);   color: var(--error);   display: block; }
+
+    /* ===================== ANIMATIONS ===================== */
+    .view-enter {
+      animation: popIn 0.25s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.88) translateY(16px); }
+      to   { opacity: 1; transform: scale(1)    translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- playful background -->
+<div class="bg-canvas">
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  <div class="blob">🌸</div>
+  <div class="blob">⭐</div>
+  <div class="blob">🍀</div>
+  <div class="blob">💜</div>
+  <div class="blob">🌼</div>
+  <div class="blob">✨</div>
+</div>
+
+<!-- ========== BOOT SCREEN ========== -->
+<div id="bootScreen">
+  <div class="boot-title">
+    <div>WELCOME TO</div>
+    <div style="margin-top:0.5rem"><span>AUTH</span>.EXE</div>
+  </div>
+  <div class="loading-bar-wrap">
+    <div class="loading-label">LOADING...</div>
+    <div class="loading-bar-outer">
+      <div class="loading-bar-inner"></div>
+    </div>
+  </div>
+  <div class="boot-dots">please wait ...</div>
+</div>
+
+<!-- ========== AUTH WRAP ========== -->
+<div id="authWrap" style="display:none">
+
+  <!-- LOGIN -->
+  <div id="loginView" class="window" style="width:100%;max-width:420px;">
+    <div class="title-bar">
+      <div class="title-bar-left">
+        <span class="title-icon">🔐</span>
+        <span>LOGIN.EXE</span>
+      </div>
+      <div class="title-bar-btns">
+        <div class="tb-btn tb-min">─</div>
+        <div class="tb-btn tb-max">□</div>
+        <div class="tb-btn tb-close">✕</div>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="win-heading">WELCOME BACK!</div>
+      <div class="win-sub">Sign in to your account to continue.</div>
+      <div id="loginAlert" class="alert"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>USERNAME</label>
+          <input id="loginUser" type="text" placeholder="your_username" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label>PASSWORD</label>
+          <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="px-btn green">▶ SIGN IN</button>
+      </form>
+      <div class="win-divider"></div>
+      <div class="toggle-link">NO ACCOUNT YET? <a onclick="showAuth('register')">REGISTER HERE</a></div>
+      <div class="mod-link-wrap"><a class="mod-link" href="/mod">⚙ mod panel</a></div>
+    </div>
+  </div>
+
+  <!-- REGISTER -->
+  <div id="registerView" class="window" style="width:100%;max-width:420px;display:none;">
+    <div class="title-bar">
+      <div class="title-bar-left">
+        <span class="title-icon">✨</span>
+        <span>REGISTER.EXE</span>
+      </div>
+      <div class="title-bar-btns">
+        <div class="tb-btn tb-min">─</div>
+        <div class="tb-btn tb-max">□</div>
+        <div class="tb-btn tb-close">✕</div>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="win-heading">CREATE ACCOUNT</div>
+      <div class="win-sub">Join in just a few seconds!</div>
+      <div id="registerAlert" class="alert"></div>
+      <form id="registerForm">
+        <div class="form-group">
+          <label>USERNAME</label>
+          <input id="regUser" type="text" placeholder="your_username" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label>PASSWORD</label>
+          <input id="regPass" type="password" placeholder="Min. 6 characters" autocomplete="new-password" required />
+        </div>
+        <div class="form-group">
+          <label>CONFIRM PASSWORD</label>
+          <input id="regPass2" type="password" placeholder="Repeat password" autocomplete="new-password" required />
+        </div>
+        <button type="submit" class="px-btn green">✦ CREATE ACCOUNT</button>
+      </form>
+      <div class="win-divider"></div>
+      <div class="toggle-link">ALREADY HAVE AN ACCOUNT? <a onclick="showAuth('login')">SIGN IN</a></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ========== DASHBOARD ========== -->
+<div id="dashboard">
+
+  <div class="taskbar">
+    <div class="taskbar-brand">
+      <span>💾 DASHBOARD.EXE</span>
+    </div>
+    <div class="taskbar-user">
+      <div class="tb-avatar" id="avatarLetter">?</div>
+      <div class="tb-username" id="topbarName"></div>
+      <button class="tb-logout" onclick="logout()">✕ LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="dash-body">
+
+    <!-- STATS ROW -->
+    <div class="stat-row">
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span class="title-icon">🎮</span><span>GAMES.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val blue" id="statPlayed">0</div>
+          <div class="stat-lbl">Games Played</div>
+        </div>
+      </div>
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span class="title-icon">🏆</span><span>WINS.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val green" id="statWon">0</div>
+          <div class="stat-lbl">Games Won</div>
+        </div>
+      </div>
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span class="title-icon">⚡</span><span>BEST.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val gold" id="statBest">--</div>
+          <div class="stat-lbl">Best Time</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MINESWEEPER WINDOW -->
+    <div class="window ms-window">
+      <div class="title-bar">
+        <div class="title-bar-left">
+          <span class="title-icon">💣</span>
+          <span>MINESWEEPER.EXE</span>
+        </div>
+        <div class="title-bar-btns">
+          <div class="tb-btn tb-min">─</div>
+          <div class="tb-btn tb-max">□</div>
+          <div class="tb-btn tb-close" onclick="newGame()" title="New game">✕</div>
+        </div>
+      </div>
+      <div class="ms-body">
+
+        <div class="ms-toolbar">
+          <div class="diff-group">
+            <button class="diff-btn active" onclick="setDiff('easy',this)">EASY</button>
+            <button class="diff-btn" onclick="setDiff('medium',this)">MED</button>
+            <button class="diff-btn" onclick="setDiff('hard',this)">HARD</button>
+          </div>
+          <div class="ms-stats-bar">
+            <div class="ms-counter" title="Mines remaining">💣 <span id="mineCount">0</span></div>
+            <div class="ms-counter" title="Time">⏱ <span id="timerDisplay">0:00</span></div>
+            <button class="reset-btn" onclick="newGame()" title="New game">↺</button>
+          </div>
+        </div>
+
+        <div class="ms-grid-scroll">
+          <div id="msGrid"></div>
+        </div>
+
+        <div id="msMessage" class="ms-message"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ===================== BOOT =====================
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const boot = document.getElementById('bootScreen');
+    boot.style.transition = 'opacity 0.5s';
+    boot.style.opacity = '0';
+    setTimeout(() => {
+      boot.style.display = 'none';
+      checkSession();
+    }, 500);
+  }, 2200);
+});
+
+// ===================== AUTH =====================
+function showAuth(view) {
+  document.getElementById('authWrap').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('loginView').style.display    = 'none';
+  document.getElementById('registerView').style.display = 'none';
+  const el = document.getElementById(view === 'login' ? 'loginView' : 'registerView');
+  el.style.display = 'block';
+  el.classList.remove('view-enter');
+  void el.offsetWidth;
+  el.classList.add('view-enter');
+}
+
+function showDashboard(username) {
+  document.getElementById('authWrap').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('avatarLetter').textContent = username[0].toUpperCase();
+  document.getElementById('topbarName').textContent   = username;
+  loadStats();
+  newGame();
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'alert ' + type;
+}
+
+function checkSession() {
+  fetch('/api/me').then(r => r.json()).then(d => {
+    if (d.username) showDashboard(d.username);
+    else showAuth('login');
+  }).catch(() => showAuth('login'));
+}
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  btn.textContent = '⏳ LOADING...';
+  const res = await fetch('/api/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: document.getElementById('loginUser').value, password: document.getElementById('loginPass').value })
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = '▶ SIGN IN';
+  if (res.ok) showDashboard(data.username);
+  else showAlert('loginAlert', data.error, 'error');
+});
+
+document.getElementById('registerForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pass = document.getElementById('regPass').value;
+  const pass2 = document.getElementById('regPass2').value;
+  if (pass !== pass2) return showAlert('registerAlert', 'Passwords do not match!', 'error');
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  btn.textContent = '⏳ LOADING...';
+  const res = await fetch('/api/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: document.getElementById('regUser').value, password: pass })
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.textContent = '✦ CREATE ACCOUNT';
+  if (res.ok) showDashboard(data.username);
+  else showAlert('registerAlert', data.error, 'error');
+});
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  stopTimer();
+  showAuth('login');
+}
+
+// ===================== STATS =====================
+const STATS_KEY = 'ms_stats';
+function loadStats() {
+  const s = getStats();
+  document.getElementById('statPlayed').textContent = s.played;
+  document.getElementById('statWon').textContent    = s.won;
+  document.getElementById('statBest').textContent   = s.best ? formatTime(s.best) : '--';
+}
+function getStats() {
+  try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { played:0, won:0, best:null }; }
+  catch { return { played:0, won:0, best:null }; }
+}
+function saveStats(s) { localStorage.setItem(STATS_KEY, JSON.stringify(s)); loadStats(); }
+function recordResult(won, seconds) {
+  const s = getStats();
+  s.played++;
+  if (won) { s.won++; if (s.best === null || seconds < s.best) s.best = seconds; }
+  saveStats(s);
+}
+
+// ===================== MINESWEEPER =====================
+const DIFFS = {
+  easy:   { rows:9,  cols:9,  mines:10 },
+  medium: { rows:16, cols:16, mines:40 },
+  hard:   { rows:16, cols:30, mines:99 },
+};
+
+let diff = 'easy';
+let board = [], rows, cols, totalMines;
+let gameState = 'idle';
+let timerInterval = null, elapsed = 0, firstClick = true;
+
+function setDiff(d, btn) {
+  diff = d;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  newGame();
+}
+
+function newGame() {
+  stopTimer();
+  elapsed = 0; firstClick = true; gameState = 'idle';
+  document.getElementById('timerDisplay').textContent = '0:00';
+  document.getElementById('msMessage').className = 'ms-message';
+  const cfg = DIFFS[diff];
+  rows = cfg.rows; cols = cfg.cols; totalMines = cfg.mines;
+  document.getElementById('mineCount').textContent = totalMines;
+  board = Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => ({ r, c, mine:false, revealed:false, flagged:false, adj:0 }))
+  );
+  renderGrid();
+}
+
+function placeMines(safeR, safeC) {
+  let placed = 0;
+  while (placed < totalMines) {
+    const r = Math.floor(Math.random() * rows);
+    const c = Math.floor(Math.random() * cols);
+    if (board[r][c].mine) continue;
+    if (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1) continue;
+    board[r][c].mine = true; placed++;
+  }
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      board[r][c].adj = countAdj(r, c);
+}
+
+function countAdj(r, c) {
+  let n = 0;
+  forNeighbors(r, c, (nr, nc) => { if (board[nr][nc].mine) n++; });
+  return n;
+}
+
+function forNeighbors(r, c, fn) {
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r+dr, nc = c+dc;
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) fn(nr, nc);
+    }
+}
+
+function reveal(r, c) {
+  const cell = board[r][c];
+  if (cell.revealed || cell.flagged) return;
+  if (firstClick) {
+    firstClick = false;
+    placeMines(r, c);
+    cell.adj = countAdj(r, c);
+    startTimer();
+    gameState = 'playing';
+  }
+  cell.revealed = true;
+  if (cell.mine) {
+    gameState = 'lost';
+    stopTimer();
+    for (let rr=0; rr<rows; rr++) for (let cc=0; cc<cols; cc++) if (board[rr][cc].mine) board[rr][cc].revealed = true;
+    showMsg('lose', '💥 GAME OVER! Click ↺ to try again.');
+    recordResult(false, elapsed);
+    renderGrid(); return;
+  }
+  if (cell.adj === 0) forNeighbors(r, c, (nr, nc) => reveal(nr, nc));
+  if (board.flat().filter(c => !c.revealed && !c.mine).length === 0) {
+    gameState = 'won'; stopTimer();
+    showMsg('win', `🎉 YOU WIN! Time: ${formatTime(elapsed)}`);
+    recordResult(true, elapsed);
+  }
+  renderGrid();
+}
+
+function toggleFlag(r, c) {
+  const cell = board[r][c];
+  if (cell.revealed || gameState === 'won' || gameState === 'lost' || gameState === 'idle') return;
+  cell.flagged = !cell.flagged;
+  document.getElementById('mineCount').textContent = totalMines - board.flat().filter(c => c.flagged).length;
+  renderGrid();
+}
+
+function showMsg(type, text) {
+  const el = document.getElementById('msMessage');
+  el.textContent = text;
+  el.className = 'ms-message ' + type;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('msGrid');
+  grid.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+  grid.innerHTML = '';
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = board[r][c];
+      const el = document.createElement('div');
+      el.className = 'cell';
+      if (cell.flagged && !cell.revealed) {
+        el.classList.add('flagged');
+      } else if (cell.revealed) {
+        if (cell.mine) {
+          el.classList.add('mine-show');
+          el.textContent = '💣'; el.style.fontSize = '0.75rem';
+        } else {
+          el.classList.add('revealed');
+          if (cell.adj > 0) { el.textContent = cell.adj; el.classList.add('n' + cell.adj); }
+        }
+      }
+      el.addEventListener('click', () => { if (gameState === 'won' || gameState === 'lost') return; reveal(r, c); });
+      el.addEventListener('contextmenu', e => { e.preventDefault(); toggleFlag(r, c); });
+      grid.appendChild(el);
+    }
+  }
+}
+
+function startTimer() {
+  elapsed = 0;
+  timerInterval = setInterval(() => {
+    elapsed++;
+    document.getElementById('timerDisplay').textContent = formatTime(elapsed);
+  }, 1000);
+}
+function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
+function formatTime(s) { return `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`; }
+</script>
+
+<!-- ========== YOUTUBE BACKGROUND MUSIC ========== -->
+<div id="ytPlayer" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;pointer-events:none;"></div>
+
+<!-- music toggle button -->
+<button id="musicBtn" onclick="toggleMusic()" title="Toggle music">
+  <span id="musicIcon">🔇</span>
+  <span id="musicLabel">MUSIC</span>
+</button>
+
+<script>
+  // YouTube IFrame API
+  var ytPlayer, musicReady = false, musicOn = false;
+
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+
+  function onYouTubeIframeAPIReady() {
+    ytPlayer = new YT.Player('ytPlayer', {
+      videoId: 'Dg8YZawWV20',
+      playerVars: { autoplay: 1, loop: 1, playlist: 'Dg8YZawWV20', controls: 0, mute: 1 },
+      events: {
+        onReady: function(e) {
+          e.target.setVolume(60);
+          e.target.playVideo();
+          musicReady = true;
+        }
+      }
+    });
+  }
+
+  function toggleMusic() {
+    if (!musicReady) return;
+    if (musicOn) {
+      ytPlayer.mute();
+      musicOn = false;
+      document.getElementById('musicIcon').textContent = '🔇';
+      document.getElementById('musicBtn').classList.remove('on');
+    } else {
+      ytPlayer.unMute();
+      musicOn = true;
+      document.getElementById('musicIcon').textContent = '🎵';
+      document.getElementById('musicBtn').classList.add('on');
+    }
+  }
+</script>
+
+</body>
+</html>

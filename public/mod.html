@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOD.EXE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --win-red:   #aa1a1a;
+      --win-red2:  #cc2a2a;
+      --win-body:  #f0f4ff;
+      --win-border:#5a0a0a;
+      --btn-red:   #cc2a2a;
+      --btn-red2:  #aa1a1a;
+      --btn-gray:  #c8cce0;
+      --text-dark: #0a0a2a;
+      --text-mid:  #5a1a1a;
+      --text-light:#fff0f0;
+      --error:     #e83030;
+      --success:   #2ab850;
+      --warn:      #e8a000;
+      --muted:     #8888aa;
+      --px: 'Press Start 2P', monospace;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ---- bg ---- */
+    .bg-canvas {
+      position: fixed; inset: 0; z-index: 0;
+      overflow: hidden; pointer-events: none;
+    }
+    .bg-canvas::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #2a0a1a 0%, #1a0a2a 40%, #0a1a2a 100%);
+    }
+    .bg-canvas::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(255,60,60,0.08) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+    }
+
+    .scan-line {
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.07) 2px,
+        rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* ---- window base ---- */
+    .window {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0px var(--win-border), 0 12px 40px rgba(180,10,10,0.3);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .title-bar {
+      background: linear-gradient(180deg, var(--win-red2) 0%, var(--win-red) 100%);
+      padding: 0.55rem 0.75rem;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid var(--win-border);
+    }
+
+    .title-bar-left {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-family: var(--px);
+      font-size: 0.55rem;
+      color: var(--text-light);
+      letter-spacing: 0.05em;
+    }
+
+    .title-bar-btns { display: flex; gap: 4px; }
+    .tb-btn {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      cursor: pointer; font-size: 0.55rem;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.7);
+      transition: transform 0.1s;
+    }
+    .tb-btn:hover { transform: scale(1.15); }
+    .tb-close { background: #e84a3a; }
+    .tb-min   { background: #e8a000; }
+    .tb-max   { background: #3ab84a; }
+
+    /* ---- layout ---- */
+    #loginWrap {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 2rem 1rem;
+      position: relative; z-index: 1;
+    }
+
+    .window-body { padding: 1.75rem 1.5rem; }
+
+    .win-heading {
+      font-family: var(--px); font-size: 0.7rem;
+      color: var(--win-red); margin-bottom: 0.4rem;
+    }
+    .win-sub { font-size: 0.8rem; color: var(--text-mid); margin-bottom: 1.5rem; }
+
+    .form-group { margin-bottom: 1rem; }
+    label {
+      display: block; font-family: var(--px); font-size: 0.5rem;
+      color: var(--text-mid); margin-bottom: 0.5rem; letter-spacing: 0.05em;
+    }
+    input {
+      width: 100%;
+      background: white;
+      border: 3px solid var(--win-border);
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      color: var(--text-dark); font-size: 0.9rem; outline: none;
+      box-shadow: inset 2px 2px 0px rgba(90,10,10,0.1);
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: var(--win-red2); box-shadow: inset 2px 2px 0px rgba(180,40,40,0.15), 0 0 0 3px rgba(180,40,40,0.2); }
+
+    .px-btn {
+      display: inline-block; font-family: var(--px); font-size: 0.55rem;
+      letter-spacing: 0.05em; border: 3px solid var(--win-border);
+      border-radius: 10px; padding: 0.7rem 1.2rem; cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      box-shadow: 3px 3px 0px var(--win-border); text-align: center;
+    }
+    .px-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0px var(--win-border); }
+    .px-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .px-btn.red {
+      background: linear-gradient(180deg, #e84a4a, var(--btn-red));
+      color: white; width: 100%; margin-top: 0.5rem;
+    }
+    .px-btn.red:hover:not(:disabled) { background: linear-gradient(180deg, #f05a5a, var(--btn-red2)); }
+
+    .alert {
+      border: 3px solid; border-radius: 8px; padding: 0.6rem 0.9rem;
+      margin-bottom: 1rem; display: none;
+      font-family: var(--px); font-size: 0.5rem; line-height: 1.6;
+    }
+    .alert.error   { background: rgba(232,48,48,0.08);  border-color: var(--error);   color: var(--error);   display: block; }
+    .alert.success { background: rgba(42,184,80,0.08);  border-color: var(--success); color: var(--success); display: block; }
+
+    .back-link {
+      text-align: center; margin-top: 1rem;
+      font-family: var(--px); font-size: 0.42rem; color: var(--muted);
+    }
+    .back-link a { color: var(--muted); text-decoration: none; }
+    .back-link a:hover { color: var(--win-red2); }
+
+    .view-enter { animation: popIn 0.25s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.88) translateY(16px); }
+      to   { opacity: 1; transform: scale(1)    translateY(0); }
+    }
+
+    /* ===================== MOD DASHBOARD ===================== */
+    #modDash { display: none; min-height: 100vh; position: relative; z-index: 1; }
+
+    .taskbar {
+      background: linear-gradient(180deg, var(--win-red2), var(--win-red));
+      border-bottom: 3px solid var(--win-border);
+      padding: 0.6rem 1rem;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 3px 0 var(--win-border);
+    }
+    .taskbar-brand { font-family: var(--px); font-size: 0.6rem; color: white; }
+    .taskbar-right { display: flex; align-items: center; gap: 0.75rem; }
+    .tb-mod-name { font-family: var(--px); font-size: 0.48rem; color: rgba(255,220,220,0.9); }
+    .tb-logout {
+      background: rgba(0,0,0,0.25); border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 6px; color: rgba(255,255,255,0.85);
+      font-family: var(--px); font-size: 0.4rem;
+      padding: 0.35rem 0.6rem; cursor: pointer; transition: background 0.15s;
+    }
+    .tb-logout:hover { background: rgba(0,0,0,0.5); }
+
+    .dash-body {
+      max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem;
+      display: flex; flex-direction: column; gap: 1rem;
+    }
+
+    /* stat row */
+    .stat-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem; }
+    .stat-win {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 12px;
+      box-shadow: 3px 3px 0 var(--win-border);
+      overflow: hidden;
+    }
+    .stat-win .title-bar { padding: 0.4rem 0.6rem; }
+    .stat-win .title-bar-left { font-size: 0.45rem; }
+    .stat-content { padding: 0.75rem 1rem; text-align: center; }
+    .stat-val { font-family: var(--px); font-size: 1.4rem; margin-bottom: 0.25rem; }
+    .stat-val.red   { color: var(--win-red2); }
+    .stat-val.green { color: var(--success); }
+    .stat-val.gold  { color: var(--warn); }
+    .stat-lbl { font-size: 0.72rem; color: var(--text-mid); }
+
+    /* placeholder panel */
+    .placeholder-win {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0 var(--win-border);
+      overflow: hidden;
+    }
+
+    .placeholder-body {
+      padding: 3rem 2rem;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1rem;
+      min-height: 260px;
+    }
+
+    .placeholder-icon { font-size: 3.5rem; animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+    .placeholder-title {
+      font-family: var(--px); font-size: 0.7rem;
+      color: var(--win-red); letter-spacing: 0.06em; text-align: center;
+    }
+    .placeholder-sub {
+      font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.6;
+      max-width: 360px;
+    }
+
+    .coming-soon-badge {
+      font-family: var(--px); font-size: 0.45rem;
+      background: linear-gradient(180deg, #e84a4a, var(--btn-red));
+      color: white;
+      border: 2px solid var(--win-border);
+      border-radius: 20px;
+      padding: 0.5rem 1.2rem;
+      box-shadow: 2px 2px 0 var(--win-border);
+      letter-spacing: 0.08em;
+    }
+
+    /* users table */
+    .users-win {
+      background: var(--win-body);
+      border: 3px solid var(--win-border);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0 var(--win-border);
+      overflow: hidden;
+    }
+
+    .users-body { padding: 1rem; overflow-x: auto; }
+
+    table {
+      width: 100%; border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th {
+      font-family: var(--px); font-size: 0.42rem;
+      color: var(--text-mid); text-align: left;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 2px solid rgba(90,10,10,0.15);
+      letter-spacing: 0.05em;
+    }
+    td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid rgba(90,10,10,0.08);
+      color: var(--text-dark);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(200,50,50,0.04); }
+
+    .badge {
+      font-family: var(--px); font-size: 0.38rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px; border: 1px solid;
+    }
+    .badge.user  { background: rgba(42,106,238,0.1); border-color: #2a6aee; color: #2a6aee; }
+  </style>
+</head>
+<body>
+
+<div class="bg-canvas"><div class="scan-line"></div></div>
+
+<!-- ========== MOD LOGIN ========== -->
+<div id="loginWrap">
+  <div class="window view-enter" style="width:100%;max-width:400px;">
+    <div class="title-bar">
+      <div class="title-bar-left">
+        <span>🛡️</span>
+        <span>MOD.EXE — RESTRICTED ACCESS</span>
+      </div>
+      <div class="title-bar-btns">
+        <div class="tb-btn tb-min">─</div>
+        <div class="tb-btn tb-max">□</div>
+        <div class="tb-btn tb-close" onclick="location.href='/'">✕</div>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="win-heading">MOD LOGIN</div>
+      <div class="win-sub">Authorized personnel only.</div>
+      <div id="modAlert" class="alert"></div>
+      <form id="modLoginForm">
+        <div class="form-group">
+          <label>USERNAME</label>
+          <input id="modUser" type="text" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label>PASSWORD</label>
+          <input id="modPass" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="px-btn red">🛡 ENTER MOD PANEL</button>
+      </form>
+      <div class="back-link"><a href="/">← back to main site</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== MOD DASHBOARD ========== -->
+<div id="modDash">
+  <div class="taskbar">
+    <div class="taskbar-brand">🛡️ MOD PANEL — DASHBOARD.EXE</div>
+    <div class="taskbar-right">
+      <div class="tb-mod-name" id="modName"></div>
+      <button class="tb-logout" onclick="modLogout()">✕ LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="dash-body">
+
+    <!-- stat row -->
+    <div class="stat-row">
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span>👥</span><span>USERS.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val red" id="statUsers">--</div>
+          <div class="stat-lbl">Registered Users</div>
+        </div>
+      </div>
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span>🟢</span><span>STATUS.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val green">ON</div>
+          <div class="stat-lbl">Server Status</div>
+        </div>
+      </div>
+      <div class="stat-win">
+        <div class="title-bar">
+          <div class="title-bar-left"><span>⚡</span><span>SESSION.DAT</span></div>
+        </div>
+        <div class="stat-content">
+          <div class="stat-val gold" id="statSession">--</div>
+          <div class="stat-lbl">Logged In At</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- users table -->
+    <div class="users-win">
+      <div class="title-bar">
+        <div class="title-bar-left"><span>📋</span><span>USER_LIST.EXE</span></div>
+      </div>
+      <div class="users-body">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>USERNAME</th>
+              <th>JOINED</th>
+              <th>ROLE</th>
+            </tr>
+          </thead>
+          <tbody id="userTableBody">
+            <tr><td colspan="4" style="text-align:center;color:#aaa;padding:1.5rem;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- placeholder panel -->
+    <div class="placeholder-win">
+      <div class="title-bar">
+        <div class="title-bar-left"><span>🚧</span><span>FEATURES.EXE</span></div>
+      </div>
+      <div class="placeholder-body">
+        <div class="placeholder-icon">🛠️</div>
+        <div class="placeholder-title">MORE TOOLS COMING SOON</div>
+        <div class="placeholder-sub">
+          Ban users, manage reports, send announcements, review activity logs — all coming to this panel.
+        </div>
+        <div class="coming-soon-badge">⚙ UNDER CONSTRUCTION</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Check if already logged in as mod
+  fetch('/api/mod/me').then(r => r.json()).then(d => {
+    if (d.username) showModDash(d.username);
+  }).catch(() => {});
+
+  document.getElementById('modLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    btn.textContent = '⏳ VERIFYING...';
+    const res = await fetch('/api/mod-login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('modUser').value,
+        password: document.getElementById('modPass').value,
+      })
+    });
+    const data = await res.json();
+    btn.disabled = false;
+    btn.textContent = '🛡 ENTER MOD PANEL';
+    if (res.ok) showModDash(data.username);
+    else {
+      const el = document.getElementById('modAlert');
+      el.textContent = data.error;
+      el.className = 'alert error';
+    }
+  });
+
+  function showModDash(username) {
+    document.getElementById('loginWrap').style.display = 'none';
+    document.getElementById('modDash').style.display = 'block';
+    document.getElementById('modName').textContent = username;
+    const now = new Date();
+    document.getElementById('statSession').textContent =
+      now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+    loadUsers();
+  }
+
+  async function loadUsers() {
+    const res = await fetch('/api/mod/users');
+    if (!res.ok) return;
+    const users = await res.json();
+    document.getElementById('statUsers').textContent = users.length;
+    const tbody = document.getElementById('userTableBody');
+    if (users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#aaa;padding:1.5rem;">No registered users yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = users.map((u, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${u.username}</strong></td>
+        <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+        <td><span class="badge user">USER</span></td>
+      </tr>
+    `).join('');
+  }
+
+  async function modLogout() {
+    await fetch('/api/mod-logout', { method: 'POST' });
+    location.href = '/';
+  }
+</script>
+
+</body>
+</html>
