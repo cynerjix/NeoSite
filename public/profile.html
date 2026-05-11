@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROFILE.EXE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #040810;
+      --surface: #080f1e;
+      --border:  #0f2040;
+      --cyan:    #00f5ff;
+      --cyan2:   #00b8ff;
+      --purple:  #9b5cf6;
+      --green:   #00ff88;
+      --gold:    #ffd700;
+      --text:    #b0d8ff;
+      --muted:   #2a4a7a;
+      --px: 'Press Start 2P', monospace;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,245,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,245,255,0.025) 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+
+    /* nav */
+    .nav {
+      position: relative; z-index: 10;
+      height: 54px; background: rgba(4,8,16,0.95);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      display: flex; align-items: center; padding: 0 1.25rem;
+      gap: 1rem;
+    }
+    .nav-logo { font-family: var(--px); font-size: 0.6rem; color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
+    .nav-back {
+      font-family: var(--px); font-size: 0.4rem; color: var(--muted);
+      text-decoration: none; padding: 0.35rem 0.7rem;
+      border: 1px solid var(--border); border-radius: 5px;
+      transition: color 0.2s, border-color 0.2s; margin-left: auto;
+    }
+    .nav-back:hover { color: var(--cyan); border-color: var(--cyan); }
+
+    /* page */
+    .page { position: relative; z-index: 1; max-width: 700px; margin: 0 auto; padding: 2rem 1rem; }
+
+    /* avatar card */
+    .profile-card {
+      background: rgba(8,15,30,0.85); border: 1px solid var(--border);
+      border-radius: 14px; padding: 2rem 1.5rem;
+      display: flex; align-items: center; gap: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 0 30px rgba(0,245,255,0.07);
+    }
+    .big-avatar {
+      width: 80px; height: 80px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--cyan2), var(--purple));
+      border-radius: 16px; border: 2px solid rgba(0,245,255,0.4);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--px); font-size: 1.8rem; color: white;
+      box-shadow: 0 0 20px rgba(0,245,255,0.25);
+    }
+    .profile-name { font-family: var(--px); font-size: 0.8rem; color: var(--cyan); text-shadow: 0 0 10px var(--cyan); margin-bottom: 0.5rem; }
+    .profile-role { font-family: var(--px); font-size: 0.42rem; color: var(--muted); letter-spacing: 0.08em; }
+    .profile-joined { font-size: 0.78rem; color: #3a5a7a; margin-top: 0.4rem; }
+
+    /* stat row */
+    .stat-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem; margin-bottom: 1rem; }
+    .stat-box {
+      background: rgba(8,15,30,0.7); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1rem; text-align: center;
+    }
+    .stat-val { font-family: var(--px); font-size: 1.2rem; color: var(--cyan); margin-bottom: 0.3rem; }
+    .stat-lbl { font-size: 0.74rem; color: var(--muted); }
+
+    /* section */
+    .section {
+      background: rgba(8,15,30,0.7); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden; margin-bottom: 1rem;
+    }
+    .section-header {
+      background: rgba(0,245,255,0.05); border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1.1rem;
+      font-family: var(--px); font-size: 0.45rem; color: var(--cyan);
+      letter-spacing: 0.08em; display: flex; align-items: center; gap: 0.5rem;
+    }
+    .section-body { padding: 1.25rem 1.1rem; }
+
+    /* under construction */
+    .under-construction {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 0.75rem; padding: 1.5rem; text-align: center;
+    }
+    .uc-icon { font-size: 2.5rem; animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.1);} }
+    .uc-title { font-family: var(--px); font-size: 0.5rem; color: var(--cyan); letter-spacing: 0.08em; }
+    .uc-sub { font-size: 0.8rem; color: #3a5a7a; line-height: 1.6; }
+    .uc-badge {
+      font-family: var(--px); font-size: 0.38rem;
+      border: 1px solid var(--cyan); border-radius: 20px;
+      padding: 0.4rem 0.9rem; color: var(--cyan);
+      letter-spacing: 0.1em; text-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* action buttons */
+    .btn-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+    .hud-btn {
+      font-family: var(--px); font-size: 0.42rem; letter-spacing: 0.06em;
+      background: transparent; border: 1px solid; border-radius: 7px;
+      padding: 0.6rem 1rem; cursor: pointer; transition: background 0.2s, box-shadow 0.2s;
+    }
+    .hud-btn.cyan  { color: var(--cyan);   border-color: var(--cyan);   }
+    .hud-btn.cyan:hover  { background: rgba(0,245,255,0.1); box-shadow: 0 0 12px rgba(0,245,255,0.3); }
+    .hud-btn.red   { color: #ff4060; border-color: #ff4060; }
+    .hud-btn.red:hover   { background: rgba(255,64,96,0.1); }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-logo">◈ PROFILE.EXE</div>
+  <a class="nav-back" href="/">← DASHBOARD</a>
+</nav>
+
+<div class="page">
+
+  <div class="profile-card">
+    <div class="big-avatar" id="bigAvatar">?</div>
+    <div>
+      <div class="profile-name" id="profileName">LOADING...</div>
+      <div class="profile-role">REGISTERED USER</div>
+      <div class="profile-joined" id="profileJoined"></div>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-box"><div class="stat-val" id="psGames">--</div><div class="stat-lbl">Games Played</div></div>
+    <div class="stat-box"><div class="stat-val" id="psWins">--</div><div class="stat-lbl">Games Won</div></div>
+    <div class="stat-box"><div class="stat-val" id="psBest">--</div><div class="stat-lbl">Best Time</div></div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">⬡ ABOUT ME</div>
+    <div class="section-body">
+      <div class="under-construction">
+        <div class="uc-icon">🛠️</div>
+        <div class="uc-title">COMING SOON</div>
+        <div class="uc-sub">Custom bio, avatar upload, badges, and more — all coming to your profile.</div>
+        <div class="uc-badge">⚙ UNDER CONSTRUCTION</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">🎮 RECENT ACTIVITY</div>
+    <div class="section-body">
+      <div class="under-construction">
+        <div class="uc-icon">📊</div>
+        <div class="uc-title">COMING SOON</div>
+        <div class="uc-sub">Your recent game history and gesture lab sessions will appear here.</div>
+        <div class="uc-badge">⚙ UNDER CONSTRUCTION</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="hud-btn cyan" onclick="location.href='/camera'">◈ GESTURE LAB</button>
+    <button class="hud-btn cyan" onclick="location.href='/'">⬡ DASHBOARD</button>
+    <button class="hud-btn red"  onclick="logout()">✕ SIGN OUT</button>
+  </div>
+
+</div>
+
+<script>
+  const STATS_KEY = 'ms_stats';
+
+  fetch('/api/me').then(r=>r.json()).then(d=>{
+    if(!d.username){ location.href='/'; return; }
+    document.getElementById('bigAvatar').textContent   = d.username[0].toUpperCase();
+    document.getElementById('profileName').textContent = d.username.toUpperCase();
+    const stats = JSON.parse(localStorage.getItem(STATS_KEY)||'{}');
+    document.getElementById('psGames').textContent = stats.played ?? 0;
+    document.getElementById('psWins').textContent  = stats.won   ?? 0;
+    const best = stats.best;
+    document.getElementById('psBest').textContent  = best ? `${Math.floor(best/60)}:${(best%60).toString().padStart(2,'0')}` : '--';
+    document.getElementById('profileJoined').textContent = 'Joined ' + new Date().toLocaleDateString();
+  }).catch(()=>location.href='/');
+
+  async function logout(){
+    await fetch('/api/logout',{method:'POST'});
+    location.href='/';
+  }
+</script>
+</body>
+</html>

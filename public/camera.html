@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GESTURE.EXE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:     #040810;
+      --sur:    #070d1a;
+      --sur2:   #0b1425;
+      --bord:   #0e1e38;
+      --bord2:  #162840;
+      --cyan:   #00f0ff;
+      --cyan2:  #00b8ff;
+      --purple: #9b5cf6;
+      --green:  #00ff88;
+      --red:    #ff2040;
+      --gold:   #ffd700;
+      --text:   #a8d0f0;
+      --muted:  #284870;
+      --px: 'Press Start 2P', monospace;
+    }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,240,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,240,255,0.02) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ===== NAV ===== */
+    .nav {
+      position: relative; z-index: 20; height: 50px;
+      background: rgba(4,8,16,0.98);
+      border-bottom: 1px solid var(--bord);
+      display: flex; align-items: center; padding: 0 1rem;
+      box-shadow: 0 1px 20px rgba(0,240,255,0.07);
+    }
+    .nav-logo { font-family: var(--px); font-size: 0.55rem; color: var(--cyan); text-shadow: 0 0 10px var(--cyan); margin-right: 1.5rem; white-space: nowrap; flex-shrink: 0; }
+    .nav-tabs  { display: flex; flex: 1; }
+    .nav-tab {
+      height: 50px; padding: 0 1rem;
+      font-family: var(--px); font-size: 0.4rem; letter-spacing: 0.06em;
+      color: var(--muted); background: none;
+      border: none; border-bottom: 2px solid transparent;
+      cursor: pointer; transition: color 0.2s, border-color 0.2s; white-space: nowrap;
+    }
+    .nav-tab:hover  { color: var(--cyan); }
+    .nav-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+    .nav-right { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; }
+    .nav-back {
+      font-family: var(--px); font-size: 0.38rem; color: var(--muted);
+      text-decoration: none; padding: 0.3rem 0.6rem;
+      border: 1px solid var(--bord); border-radius: 5px;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .nav-back:hover { color: var(--cyan); border-color: var(--cyan); }
+    .nav-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--cyan2), var(--purple));
+      border: 1px solid rgba(0,240,255,0.35); border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--px); font-size: 0.55rem; color: white;
+      cursor: pointer; transition: box-shadow 0.2s;
+    }
+    .nav-avatar:hover { box-shadow: 0 0 14px rgba(0,240,255,0.5); }
+
+    /* ===== TAB PANES ===== */
+    .tab-pane { display: none; height: calc(100vh - 50px); position: relative; z-index: 1; }
+    .tab-pane.active { display: flex; flex-direction: column; }
+
+    /* ===== SCAN TAB — 2-column ===== */
+    .scan-layout {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      flex: 1; min-height: 0;
+    }
+    .cam-col { display: flex; flex-direction: column; min-height: 0; }
+
+    /* camera frame */
+    .cam-frame {
+      flex: 1; position: relative; min-height: 0;
+      background: #000; border: 1px solid var(--bord); border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(0,240,255,0.1), inset 0 0 30px rgba(0,0,0,0.5);
+    }
+    .cam-frame::before,.cam-frame::after,.cam-corner::before,.cam-corner::after {
+      content:''; position:absolute; z-index:8; width:18px; height:18px;
+      border-color:var(--cyan); border-style:solid; pointer-events:none;
+    }
+    .cam-frame::before { top:8px; left:8px;   border-width:2px 0 0 2px; }
+    .cam-frame::after  { top:8px; right:8px;  border-width:2px 2px 0 0; }
+    .cam-corner { position:absolute; inset:0; pointer-events:none; z-index:8; }
+    .cam-corner::before { bottom:8px; left:8px;  border-width:0 0 2px 2px; }
+    .cam-corner::after  { bottom:8px; right:8px; border-width:0 2px 2px 0; }
+
+    .scan-anim {
+      position:absolute; top:0; left:0; right:0; height:2px;
+      background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+      animation:scanDown 2.8s linear infinite; opacity:0.45; z-index:7; pointer-events:none;
+    }
+    @keyframes scanDown { from{top:0%} to{top:100%} }
+
+    .hud-tl { position:absolute; top:12px; left:12px; z-index:9; pointer-events:none; }
+    .hud-tr { position:absolute; top:12px; right:12px; z-index:9; pointer-events:none; text-align:right; }
+    .hud-t  { font-family:var(--px); font-size:0.34rem; letter-spacing:0.1em; color:var(--cyan); text-shadow:0 0 6px var(--cyan); line-height:2; }
+    .hud-t.dim { color:var(--muted); text-shadow:none; }
+
+    .gesture-banner {
+      position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+      z-index:9; pointer-events:none;
+      font-family:var(--px); font-size:0.6rem; letter-spacing:0.12em;
+      text-shadow:0 0 20px currentColor; white-space:nowrap;
+    }
+
+    /* no-cam */
+    .no-cam {
+      position:absolute; inset:0; z-index:6;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem;
+      background:rgba(4,8,16,0.97);
+    }
+    .no-cam-icon { font-size:2.5rem; }
+    .no-cam-txt  { font-family:var(--px); font-size:0.45rem; color:var(--muted); text-align:center; line-height:2.2; }
+    .start-btn {
+      font-family:var(--px); font-size:0.45rem; letter-spacing:0.1em;
+      background:transparent; border:2px solid var(--cyan); border-radius:7px;
+      color:var(--cyan); padding:0.65rem 1.25rem; cursor:pointer;
+      text-shadow:0 0 8px var(--cyan); box-shadow:0 0 14px rgba(0,240,255,0.2);
+      transition:background 0.2s;
+    }
+    .start-btn:hover { background:rgba(0,240,255,0.08); }
+
+    #scanCanvas  { width:100%; height:100%; display:block; transform:scaleX(-1); }
+
+    /* info col */
+    .info-col { display:flex; flex-direction:column; gap:0.6rem; overflow-y:auto; min-height:0; }
+    .info-card {
+      background:var(--sur); border:1px solid var(--bord); border-radius:8px; overflow:hidden;
+    }
+    .ic-head {
+      background:rgba(0,240,255,0.04); border-bottom:1px solid var(--bord);
+      padding:0.45rem 0.85rem;
+      font-family:var(--px); font-size:0.38rem; color:var(--cyan); letter-spacing:0.08em;
+    }
+    .ic-body { padding:0.75rem 0.85rem; }
+
+    .curr-gesture {
+      font-family:var(--px); font-size:1rem; letter-spacing:0.05em;
+      color:var(--cyan); text-shadow:0 0 14px var(--cyan);
+      margin-bottom:0.25rem; line-height:1.4;
+    }
+    .curr-effect { font-family:var(--px); font-size:0.4rem; color:var(--purple); letter-spacing:0.08em; }
+
+    .hd-row { display:flex; justify-content:space-between; align-items:center; padding:0.3rem 0; border-bottom:1px solid rgba(14,30,56,0.8); }
+    .hd-row:last-child { border-bottom:none; }
+    .hd-lbl { font-family:var(--px); font-size:0.34rem; color:var(--muted); }
+    .hd-val { font-family:var(--px); font-size:0.38rem; color:var(--text); }
+
+    /* vertical gesture cards */
+    .g-card-v {
+      display:flex; align-items:center; gap:0.65rem;
+      padding:0.5rem 0.75rem;
+      border-radius:6px; border:1px solid var(--bord);
+      background:var(--sur2); margin-bottom:0.4rem;
+      transition:border-color 0.2s, box-shadow 0.2s;
+    }
+    .g-card-v:last-child { margin-bottom:0; }
+    .g-card-v.lit { border-color:var(--cyan); box-shadow:0 0 10px rgba(0,240,255,0.2); }
+    .gcv-em { font-size:1.2rem; flex-shrink:0; }
+    .gcv-name { font-family:var(--px); font-size:0.36rem; color:var(--muted); }
+    .g-card-v.lit .gcv-name { color:var(--cyan); }
+
+    /* ===== PITCH LAB ===== */
+    .pitch-layout {
+      display: grid;
+      grid-template-rows: 1fr auto 120px;
+      flex: 1; min-height: 0;
+    }
+    .pitch-top {
+      display: grid;
+      grid-template-columns: 45% 55%;
+      min-height: 0; overflow: hidden;
+    }
+    .pitch-cam-col {
+      position: relative; background: #000;
+      border-right: 1px solid var(--bord);
+      border-bottom: 1px solid var(--bord);
+    }
+    #pitchCanvas { width:100%; height:100%; display:block; transform:scaleX(-1); }
+
+    .no-cam-pitch {
+      position:absolute; inset:0; z-index:5;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;
+      background:rgba(4,8,16,0.95);
+    }
+    .no-cam-pitch p { font-family:var(--px); font-size:0.42rem; color:var(--muted); text-align:center; line-height:2; }
+
+    .pitch-display-col {
+      display: flex; align-items: center; justify-content: center;
+      gap: 1.5rem; padding: 1rem;
+      background: var(--sur); border-bottom: 1px solid var(--bord);
+    }
+
+    /* vertical pitch meter */
+    .pmv-wrap { display:flex; flex-direction:column; align-items:center; gap:0.4rem; height:100%; }
+    .pmv-label { font-family:var(--px); font-size:0.36rem; color:var(--muted); letter-spacing:0.08em; }
+    .pmv-track {
+      flex:1; width:18px; position:relative;
+      background:rgba(8,15,30,0.8); border:1px solid var(--bord); border-radius:9px;
+      overflow:hidden; min-height:60px;
+    }
+    .pmv-fill {
+      position:absolute; left:0; right:0; bottom:50%;
+      background:linear-gradient(0deg,var(--purple),var(--cyan));
+      transition:bottom 0.1s;
+    }
+    .pmv-center { position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(255,255,255,0.2); }
+    .pmv-dot {
+      position:absolute; left:50%; transform:translate(-50%,-50%);
+      width:12px; height:12px; border-radius:50%;
+      background:var(--cyan); box-shadow:0 0 10px var(--cyan);
+      transition:top 0.1s;
+    }
+
+    /* note display */
+    .note-panel { display:flex; flex-direction:column; align-items:center; gap:0.5rem; flex:1; }
+    .note-instruction { font-family:var(--px); font-size:0.38rem; color:var(--muted); letter-spacing:0.06em; text-align:center; }
+    .note-name { font-family:var(--px); font-size:3.5rem; color:var(--cyan); text-shadow:0 0 30px var(--cyan); line-height:1; letter-spacing:0.05em; }
+    .note-semi { font-family:var(--px); font-size:0.65rem; color:var(--purple); letter-spacing:0.08em; }
+    .note-rate { font-family:var(--px); font-size:0.42rem; color:var(--muted); letter-spacing:0.06em; }
+
+    /* horizontal pitch bar */
+    .pitch-hbar-wrap { width:100%; max-width:260px; }
+    .pitch-hbar-labels { display:flex; justify-content:space-between; font-family:var(--px); font-size:0.3rem; color:var(--muted); margin-bottom:0.25rem; }
+    .pitch-hbar {
+      height:8px; background:rgba(8,15,30,0.8); border:1px solid var(--bord); border-radius:4px;
+      position:relative; overflow:hidden;
+    }
+    .pitch-hbar-fill {
+      position:absolute; top:0; bottom:0;
+      background:linear-gradient(90deg,var(--purple),var(--cyan));
+      border-radius:4px; transition:width 0.1s, left 0.1s;
+    }
+    .pitch-hbar-center { position:absolute; top:0; bottom:0; left:50%; width:1px; background:rgba(255,255,255,0.3); }
+
+    /* pitch controls */
+    .pitch-ctrl {
+      display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;
+      padding:0.6rem 0.85rem;
+      background:var(--sur); border-bottom:1px solid var(--bord);
+    }
+    .src-grp { display:flex; }
+    .src-btn {
+      font-family:var(--px); font-size:0.38rem; letter-spacing:0.06em;
+      background:var(--sur2); border:1px solid var(--bord);
+      color:var(--muted); padding:0.4rem 0.7rem; cursor:pointer;
+      transition:all 0.15s;
+    }
+    .src-btn:first-child { border-radius:5px 0 0 5px; }
+    .src-btn:last-child  { border-radius:0 5px 5px 0; border-left:none; }
+    .src-btn.active { background:rgba(0,240,255,0.1); border-color:var(--cyan); color:var(--cyan); }
+
+    .ctrl-input {
+      flex:1; min-width:160px; max-width:340px;
+      background:var(--sur2); border:1px solid var(--bord); border-radius:5px;
+      padding:0.45rem 0.75rem; color:var(--text); font-size:0.82rem; outline:none;
+      transition:border-color 0.2s;
+    }
+    .ctrl-input:focus { border-color:var(--cyan); }
+    .ctrl-input::placeholder { color:var(--muted); }
+
+    .ctrl-btn {
+      font-family:var(--px); font-size:0.38rem; letter-spacing:0.05em;
+      border:1px solid; border-radius:5px; padding:0.42rem 0.8rem;
+      cursor:pointer; transition:background 0.15s, box-shadow 0.15s;
+      white-space:nowrap;
+    }
+    .ctrl-btn.cyan  { background:transparent; border-color:var(--cyan);   color:var(--cyan);  }
+    .ctrl-btn.green { background:rgba(0,255,136,0.1); border-color:var(--green);  color:var(--green); }
+    .ctrl-btn.red   { background:rgba(255,32,64,0.1);  border-color:var(--red);    color:var(--red);   }
+    .ctrl-btn.gray  { background:var(--sur2); border-color:var(--bord); color:var(--muted); }
+    .ctrl-btn:hover { box-shadow:0 0 8px rgba(0,240,255,0.25); }
+    .ctrl-btn:disabled { opacity:0.4; cursor:not-allowed; }
+
+    .ctrl-note { font-size:0.72rem; color:var(--muted); }
+    .src-panel { display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; }
+
+    /* piano */
+    #pianoCanvas { width:100%; height:120px; display:block; }
+
+    /* ===== GUIDE TAB ===== */
+    .guide-wrap { max-width:900px; margin:0 auto; padding:1.5rem 1rem; overflow-y:auto; height:100%; }
+    .tab-title { font-family:var(--px); font-size:0.65rem; color:var(--cyan); text-shadow:0 0 10px var(--cyan); margin-bottom:1.25rem; }
+    .guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:0.85rem; }
+    .guide-card {
+      background:var(--sur); border:1px solid var(--bord); border-radius:10px;
+      padding:1rem; display:flex; gap:0.85rem; align-items:flex-start;
+    }
+    .g-em { font-size:1.8rem; flex-shrink:0; }
+    .g-name { font-family:var(--px); font-size:0.44rem; color:var(--cyan); margin-bottom:0.35rem; }
+    .g-desc { font-size:0.78rem; color:#3a5a7a; line-height:1.5; }
+    .g-fx   { font-family:var(--px); font-size:0.33rem; color:var(--purple); margin-top:0.35rem; }
+
+    /* ===== SETTINGS TAB ===== */
+    .settings-wrap { max-width:500px; margin:0 auto; padding:1.5rem 1rem; overflow-y:auto; height:100%; }
+    .s-card { background:var(--sur); border:1px solid var(--bord); border-radius:8px; margin-bottom:0.75rem; }
+    .s-row { display:flex; align-items:center; justify-content:space-between; padding:0.8rem 1rem; border-bottom:1px solid var(--bord); }
+    .s-row:last-child { border-bottom:none; }
+    .s-key { font-family:var(--px); font-size:0.4rem; color:var(--text); margin-bottom:0.2rem; }
+    .s-sub { font-size:0.72rem; color:#2a4a6a; }
+    .toggle { width:40px; height:21px; background:var(--bord); border-radius:11px; position:relative; cursor:pointer; transition:background 0.2s; flex-shrink:0; }
+    .toggle.on { background:var(--cyan); }
+    .toggle::after { content:''; position:absolute; top:2px; left:2px; width:17px; height:17px; background:white; border-radius:50%; transition:transform 0.2s; }
+    .toggle.on::after { transform:translateX(19px); }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width:5px; }
+    ::-webkit-scrollbar-track { background:var(--bg); }
+    ::-webkit-scrollbar-thumb { background:var(--bord2); border-radius:3px; }
+  </style>
+</head>
+<body>
+
+<!-- ===== NAV ===== -->
+<nav class="nav">
+  <div class="nav-logo">◈ GESTURE.EXE</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('scan',this)">HAND SCAN</button>
+    <button class="nav-tab" onclick="switchTab('pitch',this)">PITCH LAB</button>
+    <button class="nav-tab" onclick="switchTab('guide',this)">GESTURES</button>
+    <button class="nav-tab" onclick="switchTab('settings',this)">SETTINGS</button>
+  </div>
+  <div class="nav-right">
+    <a class="nav-back" href="/">← DASHBOARD</a>
+    <div class="nav-avatar" id="navAvatar" onclick="location.href='/profile'" title="Profile">?</div>
+  </div>
+</nav>
+
+<!-- ===== SCAN TAB ===== -->
+<div id="tab-scan" class="tab-pane active">
+  <div class="scan-layout">
+
+    <div class="cam-col">
+      <div class="cam-frame">
+        <div class="cam-corner"></div>
+        <div class="scan-anim" id="scanLine"></div>
+        <div class="hud-tl">
+          <div class="hud-t" id="hudHands">HANDS: 0</div>
+          <div class="hud-t dim" id="hudSide">--</div>
+        </div>
+        <div class="hud-tr">
+          <div class="hud-t" id="hudStatus">INITIALIZING</div>
+          <div class="hud-t dim" id="hudFps">FPS: --</div>
+        </div>
+        <div class="gesture-banner" id="gestureBanner"></div>
+        <div class="no-cam" id="noCamScan">
+          <div class="no-cam-icon">📡</div>
+          <div class="no-cam-txt">CAMERA ACCESS REQUIRED<br>TO RUN GESTURE SCAN</div>
+          <button class="start-btn" onclick="startCamera()">▶ INITIALIZE SCANNER</button>
+        </div>
+        <canvas id="scanCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="info-col">
+      <div class="info-card">
+        <div class="ic-head">DETECTED GESTURE</div>
+        <div class="ic-body">
+          <div class="curr-gesture" id="currGesture">NONE</div>
+          <div class="curr-effect" id="currEffect">IDLE</div>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="ic-head">HAND DATA</div>
+        <div class="ic-body">
+          <div class="hd-row"><span class="hd-lbl">HAND</span><span class="hd-val" id="infoHand">--</span></div>
+          <div class="hd-row"><span class="hd-lbl">LANDMARKS</span><span class="hd-val" id="infoLm">0</span></div>
+          <div class="hd-row"><span class="hd-lbl">FPS</span><span class="hd-val" id="infoFps">--</span></div>
+          <div class="hd-row"><span class="hd-lbl">PARTICLES</span><span class="hd-val" id="infoPart">0</span></div>
+        </div>
+      </div>
+      <div class="info-card" style="flex:1;overflow-y:auto;">
+        <div class="ic-head">GESTURES</div>
+        <div class="ic-body" id="gcvWrap">
+          <div class="g-card-v" id="gcv-default">       <span class="gcv-em">🖐</span><span class="gcv-name">DEFAULT</span></div>
+          <div class="g-card-v" id="gcv-open_palm">     <span class="gcv-em">✋</span><span class="gcv-name">OPEN PALM</span></div>
+          <div class="g-card-v" id="gcv-fist">          <span class="gcv-em">✊</span><span class="gcv-name">FIST</span></div>
+          <div class="g-card-v" id="gcv-peace">         <span class="gcv-em">✌️</span><span class="gcv-name">PEACE</span></div>
+          <div class="g-card-v" id="gcv-thumbs_up">     <span class="gcv-em">👍</span><span class="gcv-name">THUMBS UP</span></div>
+          <div class="g-card-v" id="gcv-middle_finger">  <span class="gcv-em">🖕</span><span class="gcv-name">MID FINGER</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== PITCH LAB TAB ===== -->
+<div id="tab-pitch" class="tab-pane">
+  <div class="pitch-layout">
+
+    <div class="pitch-top">
+      <div class="pitch-cam-col">
+        <canvas id="pitchCanvas"></canvas>
+        <div class="no-cam-pitch" id="noCamPitch">
+          <div class="no-cam-icon">📡</div>
+          <p>START CAMERA FIRST<br>ON HAND SCAN TAB</p>
+        </div>
+      </div>
+
+      <div class="pitch-display-col">
+        <div class="pmv-wrap">
+          <div class="pmv-label">C5</div>
+          <div class="pmv-track" id="pmvTrack">
+            <div class="pmv-fill" id="pmvFill" style="bottom:50%;top:0;"></div>
+            <div class="pmv-center"></div>
+            <div class="pmv-dot" id="pmvDot" style="top:50%;"></div>
+          </div>
+          <div class="pmv-label">C3</div>
+        </div>
+
+        <div class="note-panel">
+          <div class="note-instruction">↕ MOVE HAND UP / DOWN</div>
+          <div class="note-name" id="noteDisplay">C4</div>
+          <div class="note-semi" id="semiDisplay">± 0 ST</div>
+          <div class="note-rate" id="rateDisplay">SPEED × 1.00</div>
+          <div class="pitch-hbar-wrap">
+            <div class="pitch-hbar-labels"><span>C3</span><span>C4</span><span>C5</span></div>
+            <div class="pitch-hbar">
+              <div class="pitch-hbar-fill" id="hbarFill" style="left:50%;width:0;"></div>
+              <div class="pitch-hbar-center"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pitch-ctrl">
+      <div class="src-grp">
+        <button class="src-btn active" id="srcYT"   onclick="setPitchSrc('youtube',this)">YOUTUBE</button>
+        <button class="src-btn"        id="srcFile" onclick="setPitchSrc('file',this)">AUDIO FILE</button>
+      </div>
+      <div class="src-panel" id="panelYT">
+        <input class="ctrl-input" id="ytUrlInput" type="text" placeholder="Paste YouTube URL or video ID..." />
+        <button class="ctrl-btn green" onclick="loadYT()">▶ LOAD</button>
+        <button class="ctrl-btn gray"  id="ytMuteBtn" onclick="toggleYTMute()">🔊</button>
+        <span class="ctrl-note">Controls playback speed + pitch (vinyl effect)</span>
+      </div>
+      <div class="src-panel" id="panelFile" style="display:none">
+        <input type="file" id="audioFileInput" accept="audio/*" style="display:none" onchange="loadAudioFile(this.files[0])" />
+        <button class="ctrl-btn cyan" onclick="document.getElementById('audioFileInput').click()">📁 LOAD FILE</button>
+        <button class="ctrl-btn gray" id="filePlayBtn" onclick="toggleFilePlay()" disabled>▶ PLAY</button>
+        <span class="ctrl-note">MP3/WAV/OGG — smooth pitch shift, no speed change</span>
+      </div>
+    </div>
+
+    <canvas id="pianoCanvas"></canvas>
+
+  </div>
+</div>
+
+<!-- ===== GUIDE TAB ===== -->
+<div id="tab-guide" class="tab-pane">
+  <div class="guide-wrap">
+    <div class="tab-title">⬡ GESTURE GUIDE</div>
+    <div class="guide-grid">
+      <div class="guide-card"><div class="g-em">🖐</div><div><div class="g-name">DEFAULT</div><div class="g-desc">Any unrecognized position — shows neon skeleton only.</div><div class="g-fx">EFFECT → CYAN SKELETON</div></div></div>
+      <div class="guide-card"><div class="g-em">✋</div><div><div class="g-name">OPEN PALM</div><div class="g-desc">All five fingers extended and spread apart.</div><div class="g-fx">EFFECT → FORCE FIELD RINGS</div></div></div>
+      <div class="guide-card"><div class="g-em">✊</div><div><div class="g-name">FIST</div><div class="g-desc">All fingers curled into a closed fist.</div><div class="g-fx">EFFECT → SHOCKWAVE BLAST</div></div></div>
+      <div class="guide-card"><div class="g-em">✌️</div><div><div class="g-name">PEACE</div><div class="g-desc">Index and middle fingers extended, others curled.</div><div class="g-fx">EFFECT → RAINBOW TRAIL</div></div></div>
+      <div class="guide-card"><div class="g-em">👍</div><div><div class="g-name">THUMBS UP</div><div class="g-desc">Thumb pointing up, all fingers curled.</div><div class="g-fx">EFFECT → GOLD STAR BURST</div></div></div>
+      <div class="guide-card"><div class="g-em">🖕</div><div><div class="g-name">MIDDLE FINGER</div><div class="g-desc">Middle finger extended, all others curled.</div><div class="g-fx">EFFECT → GLITCH STORM</div></div></div>
+    </div>
+    <div class="tab-title" style="margin-top:1.5rem;">🎵 PITCH LAB GUIDE</div>
+    <div class="guide-grid">
+      <div class="guide-card"><div class="g-em">✋</div><div><div class="g-name">HAND UP</div><div class="g-desc">Raise hand toward top of frame to increase pitch up to C5.</div><div class="g-fx">PITCH → HIGH</div></div></div>
+      <div class="guide-card"><div class="g-em">🤚</div><div><div class="g-name">HAND DOWN</div><div class="g-desc">Lower hand toward bottom of frame to decrease pitch down to C3.</div><div class="g-fx">PITCH → LOW</div></div></div>
+      <div class="guide-card"><div class="g-em">✊</div><div><div class="g-name">FIST</div><div class="g-desc">Make a fist to pause / mute the music.</div><div class="g-fx">ACTION → PAUSE</div></div></div>
+      <div class="guide-card"><div class="g-em">✋</div><div><div class="g-name">OPEN PALM</div><div class="g-desc">Open your palm to resume / unmute the music.</div><div class="g-fx">ACTION → PLAY</div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS TAB ===== -->
+<div id="tab-settings" class="tab-pane">
+  <div class="settings-wrap">
+    <div class="tab-title">⚙ SETTINGS</div>
+    <div class="s-card">
+      <div class="s-row"><div><div class="s-key">SKELETON OVERLAY</div><div class="s-sub">Draw hand landmark connections</div></div><div class="toggle on" onclick="tog('skeleton',this)"></div></div>
+      <div class="s-row"><div><div class="s-key">LANDMARK DOTS</div><div class="s-sub">Show all 21 hand landmark points</div></div><div class="toggle on" onclick="tog('dots',this)"></div></div>
+      <div class="s-row"><div><div class="s-key">PARTICLE EFFECTS</div><div class="s-sub">Visual effects triggered by gestures</div></div><div class="toggle on" onclick="tog('fx',this)"></div></div>
+      <div class="s-row"><div><div class="s-key">SCAN LINE</div><div class="s-sub">Animated horizontal scan overlay</div></div><div class="toggle on" onclick="tog('scan',this)"></div></div>
+      <div class="s-row"><div><div class="s-key">GESTURE LABELS</div><div class="s-sub">Show effect name on camera</div></div><div class="toggle on" onclick="tog('label',this)"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- hidden YouTube for pitch -->
+<div id="ytPitchDiv" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+// ==================== SETTINGS ====================
+const S = { skeleton:true, dots:true, fx:true, scan:true, label:true };
+function tog(k, el) { S[k]=!S[k]; el.classList.toggle('on'); if(k==='scan') document.getElementById('scanLine').style.display=S.scan?'':'none'; }
+
+// ==================== TABS ====================
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(e=>e.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ==================== PROFILE ====================
+fetch('/api/me').then(r=>r.json()).then(d=>{ if(d.username) document.getElementById('navAvatar').textContent=d.username[0].toUpperCase(); }).catch(()=>{});
+
+// ==================== PARTICLES ====================
+class Particle {
+  constructor(x,y,vx,vy,col,life,size,grav=0){ Object.assign(this,{x,y,vx,vy,col,life,max:life,size,grav}); }
+  update(){ this.x+=this.vx; this.y+=this.vy; this.vy+=this.grav; this.vx*=0.96; this.vy*=0.96; this.life--; }
+  draw(ctx){
+    const a=Math.max(0,Math.min(1,this.life/this.max));
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.fillStyle=this.col; ctx.shadowColor=this.col; ctx.shadowBlur=7;
+    ctx.beginPath(); ctx.arc(this.x,this.y,Math.max(0.1,this.size*a),0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+class Ring {
+  constructor(x,y,col,maxR,lw=2,spd=4){ Object.assign(this,{x,y,col,maxR,lw,spd,r:0.1}); }
+  update(){ this.r+=this.spd; }
+  done(){ return this.r>=this.maxR; }
+  draw(ctx){
+    if(this.maxR<=0) return;
+    const a=Math.max(0,Math.min(1,1-(this.r/this.maxR)));
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.strokeStyle=this.col; ctx.shadowColor=this.col; ctx.shadowBlur=10;
+    ctx.lineWidth=this.lw; ctx.beginPath();
+    ctx.arc(this.x,this.y,Math.max(0.1,this.r),0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+}
+class FloatText {
+  constructor(x,y,txt,col,sz=13){ Object.assign(this,{x,y,txt,col,sz,life:70,max:70}); }
+  update(){ this.y-=0.85; this.life--; }
+  done(){ return this.life<=0; }
+  draw(ctx){
+    const a=Math.max(0,Math.min(1,this.life/this.max));
+    ctx.save(); ctx.globalAlpha=a;
+    ctx.fillStyle=this.col; ctx.shadowColor=this.col; ctx.shadowBlur=12;
+    ctx.font=`bold ${this.sz}px 'Press Start 2P',monospace`;
+    ctx.textAlign='center'; ctx.fillText(this.txt,this.x,this.y);
+    ctx.restore();
+  }
+}
+let parts=[], rings=[], texts=[], glitch=0;
+
+// ==================== GESTURE EFFECTS ====================
+let lastFxGesture='', fxCooldown=0;
+const RAINBOW=['#ff0088','#ff6600','#ffee00','#00ff88','#0088ff','#aa00ff'];
+
+function triggerFx(g, lm, w, h){
+  if(!S.fx||fxCooldown>0){fxCooldown--;return;}
+  if(g===lastFxGesture)return;
+  lastFxGesture=g; fxCooldown=16;
+  const px=lm[0].x*w, py=lm[0].y*h;
+
+  if(g==='open_palm'){
+    for(let i=0;i<4;i++) setTimeout(()=>{rings.push(new Ring(px,py,'#00f0ff',200+i*50,2,5)); rings.push(new Ring(px,py,'rgba(255,255,255,0.4)',130+i*35,1,4));},i*70);
+    for(let a=0;a<26;a++){const ang=(a/26)*Math.PI*2,s=2+Math.random()*5;parts.push(new Particle(px,py,Math.cos(ang)*s,Math.sin(ang)*s,a%2?'#00f0ff':'#fff',45+~~(Math.random()*20),2.5+Math.random()*2));}
+  }
+  if(g==='fist'){
+    const ks=[5,9,13,17].map(i=>lm[i]);
+    const cx=ks.reduce((s,l)=>s+l.x*w,0)/4, cy=ks.reduce((s,l)=>s+l.y*h,0)/4;
+    for(let i=0;i<5;i++) setTimeout(()=>rings.push(new Ring(cx,cy,'#ff5500',240+i*28,3-i*0.35,7+i)),i*55);
+    for(let i=0;i<35;i++){const ang=Math.random()*Math.PI*2,s=4+Math.random()*9;parts.push(new Particle(cx,cy,Math.cos(ang)*s,Math.sin(ang)*s,Math.random()>.5?'#ff6600':'#ffcc00',35+~~(Math.random()*28),2+Math.random()*3,0.18));}
+    glitch=10;
+  }
+  if(g==='peace'){
+    [lm[8],lm[12]].forEach(tip=>{
+      const tx=tip.x*w,ty=tip.y*h;
+      for(let i=0;i<22;i++){const ang=-Math.PI/2+(Math.random()-.5)*Math.PI,s=2+Math.random()*5;parts.push(new Particle(tx+(Math.random()-.5)*8,ty+(Math.random()-.5)*8,Math.cos(ang)*s,Math.sin(ang)*s,RAINBOW[~~(Math.random()*6)],40+~~(Math.random()*25),2+Math.random()*3));}
+    });
+    texts.push(new FloatText(px,py-55,'✌ VIBE CHECK','#ff88ff',11));
+  }
+  if(g==='thumbs_up'){
+    const tx=lm[4].x*w,ty=lm[4].y*h;
+    for(let i=0;i<30;i++){const ang=-Math.PI/2+(Math.random()-.5)*.9*Math.PI,s=3+Math.random()*7;parts.push(new Particle(tx,ty,Math.cos(ang)*s,Math.sin(ang)*s,Math.random()>.5?'#ffd700':'#fff5aa',55+~~(Math.random()*28),2.5+Math.random()*3,-0.1));}
+    rings.push(new Ring(tx,ty,'#ffd700',130,2,5));
+    texts.push(new FloatText(tx,ty-50,'GG EZ!','#ffd700',14));
+  }
+  if(g==='middle_finger'){
+    glitch=28;
+    for(let i=0;i<35;i++) parts.push(new Particle(Math.random()*w,Math.random()*h*0.45,(Math.random()-.5)*4,2+Math.random()*6,Math.random()>.4?'#ff2040':'#ff0000',45+~~(Math.random()*28),2+Math.random()*3,0.12));
+    rings.push(new Ring(px,py,'#ff2040',280,3,9));
+    texts.push(new FloatText(px,py-60,'YIKES!','#ff2040',15));
+  }
+}
+
+function contFx(g, lm, w, h){
+  if(!S.fx)return;
+  if(g==='peace'){ [lm[8],lm[12]].forEach(tip=>{ if(Math.random()>.55) parts.push(new Particle(tip.x*w+(Math.random()-.5)*5,tip.y*h+(Math.random()-.5)*5,(Math.random()-.5)*2,-1-Math.random()*2.5,RAINBOW[~~(Math.random()*6)],18+~~(Math.random()*14),1.5+Math.random()*1.5)); }); }
+  if(g==='thumbs_up'&&Math.random()>.65) parts.push(new Particle(lm[4].x*w+(Math.random()-.5)*16,lm[4].y*h,(Math.random()-.5)*1.5,-1.5-Math.random()*2.5,Math.random()>.5?'#ffd700':'#fffacd',22+~~(Math.random()*18),1.5+Math.random()*2));
+  if(g==='open_palm'&&Math.random()>.82) rings.push(new Ring(lm[0].x*w,lm[0].y*h,'#00f0ff',70+Math.random()*45,1,3+Math.random()*2));
+}
+
+function drawGlitch(ctx,w,h){
+  if(glitch<=0)return; glitch--;
+  const t=glitch/28;
+  ctx.save();
+  ctx.strokeStyle=`rgba(255,32,64,${t*0.8})`; ctx.lineWidth=14; ctx.strokeRect(0,0,w,h);
+  for(let i=0;i<5+~~(Math.random()*4);i++){
+    ctx.fillStyle=`rgba(255,${~~(Math.random()*40)},${~~(Math.random()*40)},${0.25+Math.random()*0.3})`;
+    ctx.fillRect(Math.random()*w,Math.random()*h,Math.random()*100+20,Math.random()*16+3);
+  }
+  ctx.restore();
+}
+
+// ==================== SKELETON ====================
+const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+const TIPS=[4,8,12,16,20];
+function gCol(g){ return {open_palm:'#00f0ff',fist:'#ff6600',peace:'#ff88ff',thumbs_up:'#ffd700',middle_finger:'#ff2040'}[g]||'#00f0ff'; }
+function drawSkel(ctx,lm,g,w,h){
+  if(!S.skeleton)return;
+  const col=gCol(g);
+  ctx.save(); ctx.strokeStyle=col; ctx.shadowColor=col; ctx.shadowBlur=12; ctx.lineWidth=2;
+  CONN.forEach(([a,b])=>{ ctx.beginPath(); ctx.moveTo(lm[a].x*w,lm[a].y*h); ctx.lineTo(lm[b].x*w,lm[b].y*h); ctx.stroke(); });
+  if(S.dots) lm.forEach((p,i)=>{ const isTip=TIPS.includes(i); ctx.beginPath(); ctx.arc(p.x*w,p.y*h,isTip?5:3,0,Math.PI*2); ctx.fillStyle=isTip?'#fff':col; ctx.shadowBlur=isTip?14:7; ctx.fill(); });
+  ctx.restore();
+}
+
+// ==================== GESTURE DETECTION ====================
+function fingerUp(lm,t,p){ return lm[t].y<lm[p].y; }
+function thumbOut(lm,r){ return r?lm[4].x<lm[3].x:lm[4].x>lm[3].x; }
+function detect(lm,isRight){
+  const th=thumbOut(lm,isRight), ix=fingerUp(lm,8,6), mx=fingerUp(lm,12,10), rx=fingerUp(lm,16,14), px=fingerUp(lm,20,18);
+  if(!ix&&!mx&&!rx&&!px) return th?'thumbs_up':'fist';
+  if(ix&&mx&&rx&&px)     return 'open_palm';
+  if(ix&&mx&&!rx&&!px)   return 'peace';
+  if(!ix&&mx&&!rx&&!px)  return 'middle_finger';
+  return 'default';
+}
+let buf=[];
+function smooth(raw){ buf.push(raw); if(buf.length>6)buf.shift(); const c={}; buf.forEach(g=>c[g]=(c[g]||0)+1); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]; }
+
+// ==================== META ====================
+const META={default:{label:'SCANNING',col:'#00f0ff'},open_palm:{label:'FORCE FIELD',col:'#00f0ff'},fist:{label:'POWER CHARGE',col:'#ff6600'},peace:{label:'VIBE CHECK',col:'#ff88ff'},thumbs_up:{label:'GG EZ',col:'#ffd700'},middle_finger:{label:'YIKES!',col:'#ff2040'}};
+
+function updateScanHUD(g, hand, lmCount){
+  const m=META[g]||META.default;
+  document.getElementById('currGesture').textContent=g.toUpperCase().replace('_',' ');
+  document.getElementById('currGesture').style.color=m.col;
+  document.getElementById('currEffect').textContent=m.label;
+  if(S.label){ document.getElementById('gestureBanner').textContent=m.label; document.getElementById('gestureBanner').style.color=m.col; }
+  else document.getElementById('gestureBanner').textContent='';
+  document.getElementById('infoHand').textContent=hand;
+  document.getElementById('infoLm').textContent=lmCount;
+  document.getElementById('infoPart').textContent=parts.length+rings.length;
+  document.querySelectorAll('[id^="gcv-"]').forEach(c=>c.classList.remove('lit'));
+  const cv=document.getElementById('gcv-'+g); if(cv)cv.classList.add('lit');
+}
+
+// ==================== FPS ====================
+let fpsCnt=0, fpsT=Date.now(), fps=0;
+function tickFPS(){ fpsCnt++; const now=Date.now(); if(now-fpsT>=1000){ fps=fpsCnt; fpsCnt=0; fpsT=now; document.getElementById('hudFps').textContent=`FPS: ${fps}`; document.getElementById('infoFps').textContent=fps; } }
+
+// ==================== MEDIAPIPE ====================
+let camStarted=false;
+
+function startCamera(){
+  if(camStarted)return;
+  camStarted=true;
+  document.getElementById('noCamScan').style.display='none';
+  document.getElementById('noCamPitch').style.display='none';
+  document.getElementById('hudStatus').textContent='LOADING...';
+
+  const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
+  hands.onResults(onResults);
+
+  const vid=document.createElement('video');
+  vid.playsInline=true;
+  const cam=new Camera(vid,{onFrame:async()=>{ await hands.send({image:vid}); },width:1280,height:720});
+  cam.start().catch(()=>{ camStarted=false; document.getElementById('noCamScan').style.display='flex'; });
+}
+
+function onResults(results){ try{
+  const activeTab=document.querySelector('.tab-pane.active').id;
+  if(activeTab==='tab-scan')  renderScan(results);
+  else if(activeTab==='tab-pitch') renderPitch(results);
+} catch(e){ console.warn('render error:',e); } }
+
+// ==================== RENDER: SCAN ====================
+function renderScan(results){
+  const c=document.getElementById('scanCanvas');
+  const w=c.width=c.offsetWidth, h=c.height=c.offsetHeight;
+  const ctx=c.getContext('2d');
+  tickFPS();
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(results.image,0,0,w,h);
+
+  const lmAll=results.multiHandLandmarks||[], hdAll=results.multiHandedness||[];
+  let gesture='none', hand='--';
+
+  if(lmAll.length){
+    document.getElementById('hudStatus').textContent='LOCKED ON';
+    document.getElementById('hudHands').textContent=`HANDS: ${lmAll.length}`;
+    for(let i=0;i<lmAll.length;i++){
+      const lm=lmAll[i]; if(!lm||lm.length<21)continue;
+      const isRight=hdAll[i]?.label==='Right';
+      hand=(isRight?'RIGHT':'LEFT')+' HAND';
+      const raw=detect(lm,isRight); gesture=smooth(raw);
+      try{triggerFx(gesture,lm,w,h);}catch(e){}
+      try{contFx(gesture,lm,w,h);}catch(e){}
+      drawSkel(ctx,lm,gesture,w,h);
+    }
+    document.getElementById('hudSide').textContent=hand;
+    updateScanHUD(gesture,hand,lmAll[0]?.length||0);
+  } else {
+    document.getElementById('hudStatus').textContent='SCANNING...';
+    document.getElementById('hudHands').textContent='HANDS: 0';
+    document.getElementById('hudSide').textContent='--';
+    document.getElementById('gestureBanner').textContent='';
+    document.querySelectorAll('[id^="gcv-"]').forEach(c=>c.classList.remove('lit'));
+    document.getElementById('currGesture').textContent='NONE';
+    document.getElementById('currEffect').textContent='IDLE';
+    lastFxGesture=''; buf=[];
+  }
+  rings=rings.filter(r=>!r.done()); rings.forEach(r=>{r.update();r.draw(ctx);});
+  parts=parts.filter(p=>p.life>0); parts.forEach(p=>{p.update();p.draw(ctx);});
+  texts=texts.filter(t=>!t.done()); texts.forEach(t=>{t.update();t.draw(ctx);});
+  drawGlitch(ctx,w,h);
+}
+
+// ==================== RENDER: PITCH ====================
+let pitchHandY=0.5;
+
+function renderPitch(results){
+  const c=document.getElementById('pitchCanvas');
+  const w=c.width=c.offsetWidth, h=c.height=c.offsetHeight;
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(results.image,0,0,w,h);
+
+  const lmAll=results.multiHandLandmarks||[], hdAll=results.multiHandedness||[];
+  if(lmAll.length){
+    const lm=lmAll[0]; if(lm&&lm.length>=21){
+      pitchHandY=lm[0].y;
+      const isRight=hdAll[0]?.label==='Right';
+      const raw=detect(lm,isRight), gesture=smooth(raw);
+      drawSkel(ctx,lm,gesture,w,h);
+      handlePitchGesture(gesture);
+      applyPitchFromY(pitchHandY);
+    }
+  }
+}
+
+// ==================== PITCH LAB ====================
+let pitchSrc='youtube';
+let ytPitchPlayer=null, ytPitchReady=false, ytMuted=false;
+let tonePlayer=null, tonePitchShift=null, toneReady=false, tonePlaying=false;
+let currentSemiOffset=0;
+
+const NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const YT_RATES=[0.25,0.5,0.75,1,1.25,1.5,1.75,2];
+
+function noteFromSemi(s){ const midi=s+48; return NOTE_NAMES[midi%12]+(Math.floor(midi/12)-1); }
+function nearestRate(r){ return YT_RATES.reduce((p,c)=>Math.abs(c-r)<Math.abs(p-r)?c:p); }
+
+function setPitchSrc(src, btn){
+  pitchSrc=src;
+  document.querySelectorAll('.src-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panelYT').style.display  = src==='youtube'?'':'none';
+  document.getElementById('panelFile').style.display= src==='file'?'':'none';
+}
+
+// YouTube pitch
+function loadYT(){
+  let url=document.getElementById('ytUrlInput').value.trim();
+  let id='';
+  const m=url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+  if(m) id=m[1]; else if(/^[A-Za-z0-9_-]{11}$/.test(url)) id=url;
+  if(!id){ alert('Invalid YouTube URL or video ID.'); return; }
+  if(ytPitchPlayer){ ytPitchPlayer.loadVideoById(id); return; }
+  ytPitchPlayer=new YT.Player('ytPitchDiv',{
+    height:'1',width:'1', videoId:id,
+    playerVars:{autoplay:1,controls:0,loop:1,playlist:id},
+    events:{
+      onReady:()=>{ ytPitchReady=true; ytPitchPlayer.playVideo(); ytPitchPlayer.setVolume(70); },
+    }
+  });
+}
+
+function toggleYTMute(){
+  if(!ytPitchPlayer)return;
+  ytMuted=!ytMuted;
+  ytMuted?ytPitchPlayer.mute():ytPitchPlayer.unMute();
+  document.getElementById('ytMuteBtn').textContent=ytMuted?'🔇':'🔊';
+}
+
+function onYouTubeIframeAPIReady(){} // already handled globally by YouTube API
+
+// Audio file pitch (Tone.js)
+async function loadAudioFile(file){
+  if(!file)return;
+  const btn=document.getElementById('filePlayBtn');
+  btn.disabled=true; btn.textContent='⏳ LOADING...';
+  try{
+    await Tone.start();
+    if(tonePlayer){ tonePlayer.stop(); tonePlayer.dispose(); tonePlayer=null; }
+    if(tonePitchShift){ tonePitchShift.dispose(); tonePitchShift=null; }
+    tonePitchShift=new Tone.PitchShift(0).toDestination();
+    const url=URL.createObjectURL(file);
+    tonePlayer=new Tone.Player({url,loop:true,onload:()=>{
+      tonePlayer.connect(tonePitchShift);
+      tonePlayer.start(); tonePlaying=true; toneReady=true;
+      btn.disabled=false; btn.textContent='⏸ PAUSE';
+    }});
+    await Tone.loaded();
+  } catch(e){ console.error(e); btn.disabled=false; btn.textContent='▶ PLAY'; }
+}
+
+async function toggleFilePlay(){
+  if(!toneReady)return;
+  if(tonePlaying){ tonePlayer.stop(); tonePlaying=false; document.getElementById('filePlayBtn').textContent='▶ PLAY'; }
+  else { await Tone.start(); tonePlayer.start(); tonePlaying=true; document.getElementById('filePlayBtn').textContent='⏸ PAUSE'; }
+}
+
+// Apply pitch from hand Y position
+let lastPitchSemi=999;
+function applyPitchFromY(y){
+  const semiOffset=Math.max(-12,Math.min(12,Math.round((0.5-y)*24)));
+  if(semiOffset===lastPitchSemi)return;
+  lastPitchSemi=semiOffset;
+  currentSemiOffset=semiOffset;
+  const pianoSemi=12+semiOffset; // 0=C3, 12=C4, 24=C5
+  const rate=Math.pow(2,semiOffset/12);
+
+  if(pitchSrc==='youtube'&&ytPitchReady) ytPitchPlayer.setPlaybackRate(nearestRate(rate));
+  if(pitchSrc==='file'&&tonePitchShift)  tonePitchShift.pitch=semiOffset;
+
+  updatePitchDisplay(semiOffset,pianoSemi,rate);
+  drawPianoCanvas(pianoSemi);
+}
+
+function handlePitchGesture(g){
+  if(pitchSrc==='youtube'&&ytPitchReady){
+    if(g==='fist')  ytPitchPlayer.pauseVideo();
+    if(g==='open_palm') ytPitchPlayer.playVideo();
+  }
+  if(pitchSrc==='file'&&toneReady){
+    if(g==='fist'&&tonePlaying){ tonePlayer.stop(); tonePlaying=false; document.getElementById('filePlayBtn').textContent='▶ PLAY'; }
+    if(g==='open_palm'&&!tonePlaying){ tonePlayer.start(); tonePlaying=true; document.getElementById('filePlayBtn').textContent='⏸ PAUSE'; }
+  }
+}
+
+function updatePitchDisplay(semiOffset, pianoSemi, rate){
+  document.getElementById('noteDisplay').textContent=noteFromSemi(pianoSemi);
+  document.getElementById('semiDisplay').textContent=(semiOffset>0?'+ ':'- ')+Math.abs(semiOffset)+' ST';
+  document.getElementById('rateDisplay').textContent='SPEED × '+rate.toFixed(2);
+
+  // vertical meter dot: top=0%(C5), bottom=100%(C3), neutral=50%(C4)
+  const pct=((12-semiOffset)/24)*100;
+  document.getElementById('pmvDot').style.top=pct+'%';
+  document.getElementById('pmvFill').style.top=(semiOffset<0?50:pct)+'%';
+  document.getElementById('pmvFill').style.bottom=(semiOffset>0?50:pct)+'%';
+
+  // horizontal bar: left=C3, center=C4, right=C5
+  const hPct=((semiOffset+12)/24)*100;
+  if(semiOffset>=0){
+    document.getElementById('hbarFill').style.left='50%';
+    document.getElementById('hbarFill').style.width=(hPct-50)+'%';
+  } else {
+    document.getElementById('hbarFill').style.left=hPct+'%';
+    document.getElementById('hbarFill').style.width=(50-hPct)+'%';
+  }
+}
+
+// ==================== PIANO ====================
+const P_WHITES=[
+  {s:0,n:'C3'},{s:2,n:'D3'},{s:4,n:'E3'},{s:5,n:'F3'},{s:7,n:'G3'},{s:9,n:'A3'},{s:11,n:'B3'},
+  {s:12,n:'C4'},{s:14,n:'D4'},{s:16,n:'E4'},{s:17,n:'F4'},{s:19,n:'G4'},{s:21,n:'A4'},{s:23,n:'B4'},
+  {s:24,n:'C5'}
+];
+const P_BLACKS=[
+  {s:1,a:0},{s:3,a:1},{s:6,a:3},{s:8,a:4},{s:10,a:5},
+  {s:13,a:7},{s:15,a:8},{s:18,a:10},{s:20,a:11},{s:22,a:12}
+];
+
+function drawPianoCanvas(activeSemi){
+  const canvas=document.getElementById('pianoCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width=canvas.offsetWidth, H=canvas.height=canvas.offsetHeight;
+  const ww=W/P_WHITES.length, wh=H, bw=ww*0.6, bh=wh*0.6;
+  ctx.clearRect(0,0,W,H);
+
+  P_WHITES.forEach((k,i)=>{
+    const isA=k.s===activeSemi;
+    ctx.shadowBlur=0;
+    ctx.fillStyle=isA?'#00f0ff':'#d0e8f8';
+    ctx.strokeStyle='#0a1a3a'; ctx.lineWidth=1;
+    ctx.fillRect(i*ww+.5,.5,ww-1,wh-1);
+    ctx.strokeRect(i*ww+.5,.5,ww-1,wh-1);
+    if(isA){ ctx.shadowColor='#00f0ff'; ctx.shadowBlur=18; ctx.fillRect(i*ww+.5,.5,ww-1,wh-1); ctx.shadowBlur=0; }
+    if(['C3','C4','C5'].includes(k.n)){
+      ctx.fillStyle=isA?'#003344':'#3a5a8a';
+      ctx.font=`${Math.max(6,~~(ww*.35))}px 'Press Start 2P',monospace`;
+      ctx.textAlign='center'; ctx.fillText(k.n,i*ww+ww/2,wh-6);
+    }
+  });
+
+  P_BLACKS.forEach(k=>{
+    const isA=k.s===activeSemi;
+    const x=(k.a+1)*ww-bw/2;
+    ctx.shadowBlur=0;
+    ctx.fillStyle=isA?'#00f0ff':'#060d1a';
+    if(isA){ctx.shadowColor='#00f0ff'; ctx.shadowBlur=15;}
+    ctx.fillRect(x+.5,.5,bw-1,bh-1);
+    ctx.strokeStyle='#001828'; ctx.lineWidth=1; ctx.strokeRect(x+.5,.5,bw-1,bh-1);
+    ctx.shadowBlur=0;
+  });
+}
+
+// init piano
+drawPianoCanvas(12);
+</script>
+</body>
+</html>

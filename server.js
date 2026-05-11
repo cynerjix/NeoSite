@@ -108,6 +108,16 @@ app.get('/api/me', requireAuth, (req, res) => {
   res.json({ username: req.session.username });
 });
 
+// --- Extra pages ---
+
+app.get('/camera', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'camera.html'));
+});
+
+app.get('/profile', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile.html'));
+});
+
 // --- Mod routes ---
 
 app.get('/mod', (req, res) => {
