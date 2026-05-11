@@ -431,10 +431,11 @@
         </div>
 
         <div class="note-panel">
-          <div class="note-instruction">↕ MOVE HAND UP / DOWN</div>
+          <div class="note-instruction">↕ FINGERTIP HEIGHT</div>
           <div class="note-name" id="noteDisplay">C4</div>
           <div class="note-semi" id="semiDisplay">± 0 ST</div>
-          <div class="note-rate" id="rateDisplay">SPEED × 1.00</div>
+          <div class="note-rate" id="rateDisplay">PITCH: 0 ST</div>
+          <div class="note-rate" id="toneDisplay" style="color:#ff88ff;">TONE: MID</div>
           <div class="pitch-hbar-wrap">
             <div class="pitch-hbar-labels"><span>C3</span><span>C4</span><span>C5</span></div>
             <div class="pitch-hbar">
@@ -454,8 +455,9 @@
       <div class="src-panel" id="panelYT">
         <input class="ctrl-input" id="ytUrlInput" type="text" placeholder="Paste YouTube URL or video ID..." />
         <button class="ctrl-btn green" onclick="loadYT()">▶ LOAD</button>
+        <button class="ctrl-btn gray"  id="ytPlayBtn" onclick="toggleYTPause()">⏸ PAUSE</button>
         <button class="ctrl-btn gray"  id="ytMuteBtn" onclick="toggleYTMute()">🔊</button>
-        <span class="ctrl-note">Controls playback speed + pitch (vinyl effect)</span>
+        <span class="ctrl-note">Fingertip height = pitch + tone (vinyl effect)</span>
       </div>
       <div class="src-panel" id="panelFile" style="display:none">
         <input type="file" id="audioFileInput" accept="audio/*" style="display:none" onchange="loadAudioFile(this.files[0])" />
@@ -761,10 +763,17 @@ function renderPitch(results){
   const lmAll=results.multiHandLandmarks||[], hdAll=results.multiHandedness||[];
   if(lmAll.length){
     const lm=lmAll[0]; if(lm&&lm.length>=21){
-      pitchHandY=lm[0].y;
+      pitchHandY=lm[8].y; // index fingertip
       const isRight=hdAll[0]?.label==='Right';
       const raw=detect(lm,isRight), gesture=smooth(raw);
       drawSkel(ctx,lm,gesture,w,h);
+      // highlight the tracked fingertip
+      const tx=lm[8].x*w, ty=lm[8].y*h;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(tx,ty,9,0,Math.PI*2);
+      ctx.strokeStyle='#ff88ff'; ctx.lineWidth=3; ctx.shadowColor='#ff88ff'; ctx.shadowBlur=14;
+      ctx.stroke();
+      ctx.restore();
       handlePitchGesture(gesture);
       applyPitchFromY(pitchHandY);
     }
@@ -774,7 +783,7 @@ function renderPitch(results){
 // ==================== PITCH LAB ====================
 let pitchSrc='youtube';
 let ytPitchPlayer=null, ytPitchReady=false, ytMuted=false;
-let tonePlayer=null, tonePitchShift=null, toneReady=false, tonePlaying=false;
+let tonePlayer=null, tonePitchShift=null, toneToneFilter=null, toneReady=false, tonePlaying=false;
 let currentSemiOffset=0;
 
 const NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -808,6 +817,14 @@ function loadYT(){
   });
 }
 
+let ytPaused=false;
+function toggleYTPause(){
+  if(!ytPitchPlayer)return;
+  ytPaused=!ytPaused;
+  ytPaused?ytPitchPlayer.pauseVideo():ytPitchPlayer.playVideo();
+  document.getElementById('ytPlayBtn').textContent=ytPaused?'▶ PLAY':'⏸ PAUSE';
+}
+
 function toggleYTMute(){
   if(!ytPitchPlayer)return;
   ytMuted=!ytMuted;
@@ -826,7 +843,10 @@ async function loadAudioFile(file){
     await Tone.start();
     if(tonePlayer){ tonePlayer.stop(); tonePlayer.dispose(); tonePlayer=null; }
     if(tonePitchShift){ tonePitchShift.dispose(); tonePitchShift=null; }
-    tonePitchShift=new Tone.PitchShift(0).toDestination();
+    if(toneToneFilter){ toneToneFilter.dispose(); toneToneFilter=null; }
+    toneToneFilter=new Tone.Filter(1200,'lowpass').toDestination();
+    tonePitchShift=new Tone.PitchShift(0);
+    tonePitchShift.connect(toneToneFilter);
     const url=URL.createObjectURL(file);
     tonePlayer=new Tone.Player({url,loop:true,onload:()=>{
       tonePlayer.connect(tonePitchShift);
@@ -843,27 +863,35 @@ async function toggleFilePlay(){
   else { await Tone.start(); tonePlayer.start(); tonePlaying=true; document.getElementById('filePlayBtn').textContent='⏸ PAUSE'; }
 }
 
-// Apply pitch from hand Y position
-let lastPitchSemi=999;
+// Apply pitch + tone from fingertip Y position
+let lastPitchSemi=999, lastToneFreq=0;
 function applyPitchFromY(y){
   const semiOffset=Math.max(-12,Math.min(12,Math.round((0.5-y)*24)));
-  if(semiOffset===lastPitchSemi)return;
-  lastPitchSemi=semiOffset;
-  currentSemiOffset=semiOffset;
-  const pianoSemi=12+semiOffset; // 0=C3, 12=C4, 24=C5
-  const rate=Math.pow(2,semiOffset/12);
+  // exponential tone frequency: top=8000Hz (crisp), middle=1200Hz, bottom=200Hz (dark)
+  const toneFreq=Math.round(200*Math.pow(40,1-Math.max(0,Math.min(1,y))));
 
-  if(pitchSrc==='youtube'&&ytPitchReady) ytPitchPlayer.setPlaybackRate(nearestRate(rate));
-  if(pitchSrc==='file'&&tonePitchShift)  tonePitchShift.pitch=semiOffset;
+  if(semiOffset!==lastPitchSemi){
+    lastPitchSemi=semiOffset;
+    currentSemiOffset=semiOffset;
+    const pianoSemi=12+semiOffset;
+    const rate=Math.pow(2,semiOffset/12);
+    if(pitchSrc==='youtube'&&ytPitchReady) ytPitchPlayer.setPlaybackRate(nearestRate(rate));
+    if(pitchSrc==='file'&&tonePitchShift)  tonePitchShift.pitch=semiOffset;
+    updatePitchDisplay(semiOffset,pianoSemi);
+    drawPianoCanvas(pianoSemi);
+  }
 
-  updatePitchDisplay(semiOffset,pianoSemi,rate);
-  drawPianoCanvas(pianoSemi);
+  if(Math.abs(toneFreq-lastToneFreq)>30){
+    lastToneFreq=toneFreq;
+    if(pitchSrc==='file'&&toneToneFilter) toneToneFilter.frequency.value=toneFreq;
+    updateToneDisplay(toneFreq);
+  }
 }
 
 function handlePitchGesture(g){
   if(pitchSrc==='youtube'&&ytPitchReady){
-    if(g==='fist')  ytPitchPlayer.pauseVideo();
-    if(g==='open_palm') ytPitchPlayer.playVideo();
+    if(g==='fist'&&!ytPaused){ ytPaused=true; ytPitchPlayer.pauseVideo(); document.getElementById('ytPlayBtn').textContent='▶ PLAY'; }
+    if(g==='open_palm'&&ytPaused){ ytPaused=false; ytPitchPlayer.playVideo(); document.getElementById('ytPlayBtn').textContent='⏸ PAUSE'; }
   }
   if(pitchSrc==='file'&&toneReady){
     if(g==='fist'&&tonePlaying){ tonePlayer.stop(); tonePlaying=false; document.getElementById('filePlayBtn').textContent='▶ PLAY'; }
@@ -871,10 +899,15 @@ function handlePitchGesture(g){
   }
 }
 
-function updatePitchDisplay(semiOffset, pianoSemi, rate){
+function updateToneDisplay(freq){
+  const label=freq>=6000?'CRISP':freq>=3000?'BRIGHT':freq>=1000?'MID':freq>=400?'WARM':'DARK';
+  document.getElementById('toneDisplay').textContent='TONE: '+label;
+}
+
+function updatePitchDisplay(semiOffset, pianoSemi){
   document.getElementById('noteDisplay').textContent=noteFromSemi(pianoSemi);
   document.getElementById('semiDisplay').textContent=(semiOffset>0?'+ ':'- ')+Math.abs(semiOffset)+' ST';
-  document.getElementById('rateDisplay').textContent='SPEED × '+rate.toFixed(2);
+  document.getElementById('rateDisplay').textContent='PITCH: '+(semiOffset>0?'+':'')+semiOffset+' ST';
 
   // vertical meter dot: top=0%(C5), bottom=100%(C3), neutral=50%(C4)
   const pct=((12-semiOffset)/24)*100;
