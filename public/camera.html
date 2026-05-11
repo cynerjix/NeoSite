@@ -449,21 +449,21 @@
 
     <div class="pitch-ctrl">
       <div class="src-grp">
-        <button class="src-btn active" id="srcYT"   onclick="setPitchSrc('youtube',this)">YOUTUBE</button>
-        <button class="src-btn"        id="srcFile" onclick="setPitchSrc('file',this)">AUDIO FILE</button>
+        <button class="src-btn"        id="srcYT"   onclick="setPitchSrc('youtube',this)">YOUTUBE</button>
+        <button class="src-btn active" id="srcFile" onclick="setPitchSrc('file',this)">AUDIO FILE ★</button>
       </div>
-      <div class="src-panel" id="panelYT">
+      <div class="src-panel" id="panelYT" style="display:none">
         <input class="ctrl-input" id="ytUrlInput" type="text" placeholder="Paste YouTube URL or video ID..." />
         <button class="ctrl-btn green" onclick="loadYT()">▶ LOAD</button>
         <button class="ctrl-btn gray"  id="ytPlayBtn" onclick="toggleYTPause()">⏸ PAUSE</button>
         <button class="ctrl-btn gray"  id="ytMuteBtn" onclick="toggleYTMute()">🔊</button>
-        <span class="ctrl-note">Fingertip height = pitch + tone (vinyl effect)</span>
+        <span class="ctrl-note" style="color:#ff8844;">⚠ VINYL MODE — speed + pitch move together. No tone control. Use AUDIO FILE for real pitch + tone.</span>
       </div>
-      <div class="src-panel" id="panelFile" style="display:none">
+      <div class="src-panel" id="panelFile">
         <input type="file" id="audioFileInput" accept="audio/*" style="display:none" onchange="loadAudioFile(this.files[0])" />
         <button class="ctrl-btn cyan" onclick="document.getElementById('audioFileInput').click()">📁 LOAD FILE</button>
         <button class="ctrl-btn gray" id="filePlayBtn" onclick="toggleFilePlay()" disabled>▶ PLAY</button>
-        <span class="ctrl-note">MP3/WAV/OGG — smooth pitch shift, no speed change</span>
+        <span class="ctrl-note" style="color:#88ff88;">★ REAL PITCH SHIFT + TONE — speed never changes</span>
       </div>
     </div>
 
@@ -767,9 +767,14 @@ function renderPitch(results){
       const isRight=hdAll[0]?.label==='Right';
       const raw=detect(lm,isRight), gesture=smooth(raw);
       drawSkel(ctx,lm,gesture,w,h);
+      // neutral (C4) guide line at 50% height
+      ctx.save();
+      ctx.setLineDash([6,4]);
+      ctx.strokeStyle='rgba(255,255,255,0.25)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(0,h*0.5); ctx.lineTo(w,h*0.5); ctx.stroke();
+      ctx.setLineDash([]);
       // highlight the tracked fingertip
       const tx=lm[8].x*w, ty=lm[8].y*h;
-      ctx.save();
       ctx.beginPath(); ctx.arc(tx,ty,9,0,Math.PI*2);
       ctx.strokeStyle='#ff88ff'; ctx.lineWidth=3; ctx.shadowColor='#ff88ff'; ctx.shadowBlur=14;
       ctx.stroke();
@@ -781,7 +786,7 @@ function renderPitch(results){
 }
 
 // ==================== PITCH LAB ====================
-let pitchSrc='youtube';
+let pitchSrc='file';
 let ytPitchPlayer=null, ytPitchReady=false, ytMuted=false;
 let tonePlayer=null, tonePitchShift=null, toneToneFilter=null, toneReady=false, tonePlaying=false;
 let currentSemiOffset=0;
