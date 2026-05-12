@@ -985,6 +985,8 @@ function showDashboard(username) {
   document.getElementById('topbarName').textContent   = username;
   loadStats();
   newGame();
+  // kick Three.js renderer now that the canvas has real dimensions
+  setTimeout(function(){ if(window.townResize) window.townResize(); }, 50);
 }
 
 function showAlert(id, msg, type) {
@@ -1269,12 +1271,19 @@ var advanceDialogue = function(){};
   renderer.shadowMap.enabled = true;
 
   function resize(){
-    const w=body.clientWidth, h=body.clientHeight;
+    const w=body.clientWidth||body.offsetWidth||600;
+    const h=body.clientHeight||body.offsetHeight||380;
+    if(w===0||h===0) return;
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  window.townResize = resize;
+  // Re-check size whenever the container becomes visible (dashboard login)
+  if(window.ResizeObserver){
+    new ResizeObserver(()=>resize()).observe(body);
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9ad0ec);
