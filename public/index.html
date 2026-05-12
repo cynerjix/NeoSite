@@ -1268,6 +1268,7 @@ function startTownGame(){
   if(!body.clientWidth || !body.clientHeight){ setTimeout(startTownGame, 60); return; }
 
   townInitialized = true;
+  try{
   const dlgEl   = document.getElementById('townDialogue');
   const dlgName = document.getElementById('dlgName');
   const dlgText = document.getElementById('dlgText');
@@ -1296,7 +1297,7 @@ function startTownGame(){
   scene.add(new THREE.AmbientLight(0xffffff,0.75));
   const sun = new THREE.DirectionalLight(0xfff5e0,1.1);
   sun.position.set(10,22,12); sun.castShadow=true; scene.add(sun);
-  scene.add(Object.assign(new THREE.DirectionalLight(0xd0eaff,0.3),{position:{x:-8,y:6,z:-10}}));
+  const fill=new THREE.DirectionalLight(0xd0eaff,0.3); fill.position.set(-8,6,-10); scene.add(fill);
 
   function mkBox(w,h,d,col){
     const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:col}));
@@ -1513,6 +1514,7 @@ function startTownGame(){
   }
 
   resize(); animate();
+  }catch(err){ console.error('TOWN.EXE init error:', err); townInitialized=false; }
 }
 </script>
 
