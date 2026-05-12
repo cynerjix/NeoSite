@@ -985,8 +985,8 @@ function showDashboard(username) {
   document.getElementById('topbarName').textContent   = username;
   loadStats();
   newGame();
-  // kick Three.js renderer now that the canvas has real dimensions
-  setTimeout(function(){ if(window.townResize) window.townResize(); }, 50);
+  // start town game now that the canvas has real dimensions
+  setTimeout(startTownGame, 80);
 }
 
 function showAlert(id, msg, type) {
@@ -1255,12 +1255,19 @@ function formatTime(s) { return `${Math.floor(s/60)}:${(s%60).toString().padStar
 <script>
 // ===================== TOWN.EXE =====================
 var advanceDialogue = function(){};
+var townInitialized = false;
 
-(function initTown(){
-  if (!window.THREE){ setTimeout(initTown, 80); return; }
+function startTownGame(){
+  if(townInitialized) return;
+  if(!window.THREE){ setTimeout(startTownGame, 80); return; }
 
   const canvas  = document.getElementById('townCanvas');
   const body    = canvas.parentElement;
+
+  // Wait until the container actually has dimensions (dashboard visible)
+  if(!body.clientWidth || !body.clientHeight){ setTimeout(startTownGame, 60); return; }
+
+  townInitialized = true;
   const dlgEl   = document.getElementById('townDialogue');
   const dlgName = document.getElementById('dlgName');
   const dlgText = document.getElementById('dlgText');
@@ -1279,11 +1286,6 @@ var advanceDialogue = function(){};
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
-  window.townResize = resize;
-  // Re-check size whenever the container becomes visible (dashboard login)
-  if(window.ResizeObserver){
-    new ResizeObserver(()=>resize()).observe(body);
-  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9ad0ec);
@@ -1511,7 +1513,7 @@ var advanceDialogue = function(){};
   }
 
   resize(); animate();
-})();
+}
 </script>
 
 </body>
