@@ -71,8 +71,9 @@ app.use(session({
   cookie: { maxAge: 1000 * 60 * 60 * 24 }
 }));
 
-const MOD_USERNAME = 'neotumibay';
-const MOD_PASSWORD = 'neodale12';
+// set these two in the host's variables (Railway) or your terminal, never in here
+const MOD_USERNAME = process.env.MOD_USERNAME;
+const MOD_PASSWORD = process.env.MOD_PASSWORD;
 
 function requireAuth(req, res, next) {
   if (req.session.userId) return next();
@@ -139,6 +140,7 @@ app.get('/mod',     (req, res) => res.sendFile(path.join(__dirname, 'public', 'm
 app.post('/api/mod-login', (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) return res.status(400).json({ error: 'Username and password are required.' });
+  if (!MOD_USERNAME || !MOD_PASSWORD) return res.status(503).json({ error: 'Mod login is not set up.' });
   if (username !== MOD_USERNAME || password !== MOD_PASSWORD)
     return res.status(401).json({ error: 'Invalid mod credentials.' });
   req.session.isMod = true;
